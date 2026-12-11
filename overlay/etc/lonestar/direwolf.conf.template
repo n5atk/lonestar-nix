@@ -1,0 +1,20 @@
+# Direwolf config written by LoneStar Station Setup (~/.config/lonestar/direwolf.conf)
+# Full reference: /usr/share/doc/direwolf/
+ADEVICE @AUDIO@
+CHANNEL 0
+MYCALL @CALLSIGN@
+# 1200 baud (AFSK) on any FM radio; 9600 needs a radio with a 9600 data jack
+# (FTM-300D/400/500, TM-V71...). Change with: lonestar-radio-detect --baud 9600
+MODEM @BAUD@
+# PTT: default uses CAT through LoneStar Shack's rigctld. Alternatives:
+#   PTT /dev/ttyUSB0 RTS        (serial RTS line)
+#   PTT CM108                   (CM108 sound-card GPIO)
+#   PTT /dev/ttyACM0 DTR -RTS   (AIOC cable)
+#   (comment out for VOX / SignaLink)
+@PTT@
+AGWPORT 8000
+KISSPORT 8001
+# APRS beacon example (uncomment and edit):
+#PBEACON delay=1 every=30 overlay=S symbol="digi" lat=30^16.03N long=097^44.59W comment="LoneStar *Nix"
+# Digipeater example:
+#DIGIPEAT 0 0 ^WIDE[3-7]-[1-7]$|^TEST$ ^WIDE[12]-[12]$

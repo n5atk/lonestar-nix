@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Garmin GPS Maps
+GenericName=Maps for Garmin GPS units
+Comment=Download free OpenStreetMap maps for Garmin GPS units and QMapShack; copy them to a Garmin
+Exec=lonestar-maps
+Icon=find-location
+Terminal=false
+Categories=HamRadio;Utility;
+Keywords=garmin;gps;map;navigation;offline;gmapsupp;
+Actions=copy;
+
+[Desktop Action copy]
+Name=Copy maps to Garmin
+Exec=lonestar-maps --copy

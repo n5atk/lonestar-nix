@@ -1,0 +1,5 @@
+# Extra build dependencies, for packages whose own build instructions leave something out
+# (Mint's build machines have it installed, our clean chroot does not).
+# Format:   package: dependency dependency ...      ('*' = every package)
+# Found from real build failures; add a line whenever a log says "<tool>: not found".
+*: libglib2.0-dev-bin

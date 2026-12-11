@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Band Conditions
+Comment=Solar flux, K-index and HF band conditions (works offline from cache)
+Exec=lonestar-prop --gui
+Icon=weather-clear
+Terminal=false
+Categories=HamRadio;Network;

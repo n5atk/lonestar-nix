@@ -1,0 +1,9 @@
+# SDR, scanning, satellites, radio programming
+gqrx-sdr
+rtl-sdr
+cubicsdr
+soapysdr-tools
+gpredict
+multimon-ng
+python3-wxgtk4.0
+pipx

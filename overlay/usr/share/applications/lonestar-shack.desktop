@@ -1,0 +1,27 @@
+[Desktop Entry]
+Type=Application
+Name=LoneStar Shack
+GenericName=Ham radio station launcher
+Comment=Start your radio programs together; close to shut them all down
+Exec=lonestar-shack
+Icon=/usr/share/lonestar/branding/lonestar-logo.svg
+Terminal=false
+Categories=HamRadio;Network;
+Keywords=ham;radio;winlink;vara;ft8;js8;packet;data2g;varac;bbs;
+Actions=radio;stop;status;icons;
+
+[Desktop Action stop]
+Name=Stop LoneStar Shack (kill all radio programs)
+Exec=lonestar-shack --stop
+
+[Desktop Action status]
+Name=Shack status
+Exec=sh -c 'notify-send "LoneStar Shack" "$(lonestar-shack --status)"'
+
+[Desktop Action icons]
+Name=Put Shack icons on the desktop
+Exec=lonestar-desktop-icons --force
+
+[Desktop Action radio]
+Name=Choose radio (shack rig or mobile rig)
+Exec=lonestar-shack --choose-radio

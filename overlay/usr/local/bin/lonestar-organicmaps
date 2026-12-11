@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Opens Organic Maps; installs it from Flathub first if the build couldn't.
+ICON=/usr/share/lonestar/branding/lonestar-logo.svg
+app=app.organicmaps.desktop
+if flatpak info "$app" >/dev/null 2>&1; then exec flatpak run "$app" "$@"; fi
+zenity --question --window-icon="$ICON" --width=420 --title="Maps" \
+  --text="Organic Maps isn't installed yet.\n\nInstall it now? (needs internet, about 150 MB)\n\nAfter it opens, zoom to your area and press <b>Download</b> to keep that map for offline use." \
+  --ok-label="Install" 2>/dev/null || exit 0
+( flatpak install --system --noninteractive -y flathub "$app" 2>&1 | sed -u 's/^/# /' ) |
+  zenity --progress --pulsate --auto-close --no-cancel --title="Installing Organic Maps" --width=420 2>/dev/null
+flatpak info "$app" >/dev/null 2>&1 && exec flatpak run "$app" "$@"
+zenity --error --text="Couldn't install Organic Maps. Check the internet connection and try again." 2>/dev/null

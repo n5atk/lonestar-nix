@@ -1,0 +1,24 @@
+# Packet, AX.25, APRS, soundcard TNC
+direwolf
+ax25-tools
+ax25-apps
+libax25
+xastir
+linpac
+socat
+netcat-openbsd
+default-jre
+# Build deps for Mercury HF modem
+build-essential
+cmake
+libasound2-dev
+libpulse-dev
+libhamlib-dev
+# QtSoundModem + QtTermTCP (G8BPQ, built from source with Qt5)
+qtbase5-dev
+qt5-qmake
+libqt5serialport5-dev
+qtmultimedia5-dev
+libqt5multimedia5-plugins
+libfftw3-dev
+file

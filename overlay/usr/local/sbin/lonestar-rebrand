@@ -1,0 +1,143 @@
+#!/bin/bash
+# lonestar-rebrand - put "LoneStar *Nix" everywhere the system shows its name.
+#
+#   sudo lonestar-rebrand            apply (safe to run again and again)
+#   sudo lonestar-rebrand --check    only list what still says "Linux Mint" (changes nothing)
+#
+# What it changes: the OS name (System Info, About, neofetch, lsb_release, login text),
+# the boot menu name, menu entries and autostart items that say "Linux Mint", and
+# Mint web links in the OS description.
+# What it leaves alone ON PURPOSE, because the system needs it to get updates:
+#   - ID=linuxmint / ID_LIKE in os-release and the RELEASE/CODENAME in /etc/linuxmint/info
+#   - package names (mint-*, linuxmint-keyring) and the Mint apt repository
+# LSR_ROOT=<dir> runs it against a copy of the tree (used by the tests).
+set -u
+R="${LSR_ROOT:-}"
+NAME="LoneStar *Nix"
+mode=apply
+[[ "${1:-}" == --check ]] && mode=check
+[[ "${1:-}" == -h || "${1:-}" == --help ]] && { sed -n 2,13p "$0" | sed 's/^# \{0,1\}//'; exit 0; }
+[[ "$mode" == apply && -z "$R" && $EUID -ne 0 ]] && { echo "Run with sudo: sudo lonestar-rebrand"; exit 1; }
+
+OSR="$R/usr/lib/os-release"
+VER="$(sed -nE 's/^LONESTAR_VERSION="?([^"]+)"?$/\1/p' "$OSR" 2>/dev/null | head -1)"
+FULL="$NAME${VER:+ $VER}"
+changed=0
+note() { echo "  $*"; changed=$((changed+1)); }
+esc() { printf '%s' "$1" | sed 's/[\\&|]/\\&/g'; }
+
+# set KEY="value" in a KEY=value file (replace or append)
+setkv() {
+  local f="$1" k="$2" v="$3" cur
+  [[ -f "$f" ]] || return 0
+  cur="$(sed -nE "s/^$k=(.*)$/\1/p" "$f" | head -1)"
+  [[ "$cur" == "\"$v\"" ]] && return 0
+  if grep -q "^$k=" "$f"; then sed -i "s|^$k=.*|$k=\"$(esc "$v")\"|" "$f"; else printf '%s="%s"\n' "$k" "$v" >> "$f"; fi
+  note "$f: $k"
+}
+
+apply_all() {
+  # 1. os-release: NAME, PRETTY_NAME and the Mint web links (ID stays for updates)
+  if [[ -f "$OSR" ]]; then
+    setkv "$OSR" NAME "$NAME"
+    setkv "$OSR" PRETTY_NAME "$FULL"
+    if grep -qiE '^(HOME_URL|SUPPORT_URL|BUG_REPORT_URL|PRIVACY_POLICY_URL)=.*mint' "$OSR"; then
+      sed -i -E '/^(HOME_URL|SUPPORT_URL|BUG_REPORT_URL|PRIVACY_POLICY_URL)=.*[Mm]int/d' "$OSR"; note "$OSR: Mint web links removed"
+    fi
+  fi
+  # 2. lsb_release
+  if [[ -f "$R/etc/lsb-release" ]]; then
+    setkv "$R/etc/lsb-release" DISTRIB_ID "LoneStar"
+    setkv "$R/etc/lsb-release" DISTRIB_DESCRIPTION "$FULL"
+  fi
+  # 3. Mint's own info file (read by System Info and the boot menu); RELEASE/CODENAME stay
+  if [[ -f "$R/etc/linuxmint/info" ]]; then
+    setkv "$R/etc/linuxmint/info" DESCRIPTION "$FULL"
+    setkv "$R/etc/linuxmint/info" GRUB_TITLE "$FULL"
+    if grep -q '^USER_AGENT=.*[Mm]int' "$R/etc/linuxmint/info"; then
+      sed -i -E "s|^(USER_AGENT=).*|\1\"LoneStarNix\"|" "$R/etc/linuxmint/info"; note "$R/etc/linuxmint/info: USER_AGENT"
+    fi
+  fi
+  # 4. login text
+  local want; want="$(printf '%s \\n \\l\n\n' "$FULL")"
+  if [[ "$(cat "$R/etc/issue" 2>/dev/null)" != "$want" ]]; then printf '%s \\n \\l\n\n' "$FULL" > "$R/etc/issue"; note "$R/etc/issue"; fi
+  if [[ "$(cat "$R/etc/issue.net" 2>/dev/null)" != "$FULL" ]]; then printf '%s\n' "$FULL" > "$R/etc/issue.net"; note "$R/etc/issue.net"; fi
+  # 5. Menu entries: copy any launcher that says "Linux Mint" to /usr/local/share/applications
+  #    (it wins over /usr/share/applications and survives package updates)
+  local f b out
+  mkdir -p "$R/usr/local/share/applications"
+  for f in "$R"/usr/share/applications/*.desktop; do
+    [[ -f "$f" ]] || continue
+    b="$(basename "$f")"; [[ "$b" == lonestar-* ]] && continue
+    grep -qiE '^(Name|GenericName|Comment|Keywords)(\[[^]]*\])?=.*linux ?mint' "$f" || continue
+    out="$R/usr/local/share/applications/$b"
+    [[ -e "$out" ]] && ! grep -qiE '^(Name|GenericName|Comment|Keywords)(\[[^]]*\])?=.*linux ?mint' "$out" && continue
+    sed -E "/^(Name|GenericName|Comment|Keywords)(\[[^]]*\])?=/ s/Linux ?Mint/$(esc "$NAME")/gI" "$f" > "$out"; note "menu: $b"
+  done
+  # 6. Autostart items are edited in place (a package update may bring the old text back;
+  #    run this tool again, or sudo bash lonestar-patch.sh --all, and it is fixed again)
+  for f in "$R"/etc/xdg/autostart/*.desktop; do
+    [[ -f "$f" ]] || continue
+    grep -qiE '^(Name|GenericName|Comment)(\[[^]]*\])?=.*linux ?mint' "$f" || continue
+    sed -i -E "/^(Name|GenericName|Comment)(\[[^]]*\])?=/ s/Linux ?Mint/$(esc "$NAME")/gI" "$f"; note "autostart: $(basename "$f")"
+  done
+  # 7. Firefox start page pref that points at a Mint site
+  for f in "$R"/etc/firefox/*.js "$R"/usr/lib/firefox*/defaults/pref/*.js "$R"/usr/lib/firefox*/browser/defaults/preferences/*.js "$R"/etc/firefox/syspref.js; do
+    [[ -f "$f" ]] || continue
+    grep -qiE 'homepage.*linuxmint' "$f" || continue
+    sed -i -E '/homepage/ s#https?://[A-Za-z0-9./_?=&%-]*linuxmint[A-Za-z0-9./_?=&%-]*#about:home#g' "$f"; note "firefox start page: $f"
+  done
+  # 8. Firefox's own "distribution" file (shown in Firefox > About), and launchers in the
+  #    new-user template
+  for f in "$R"/usr/lib/firefox*/distribution/distribution.ini "$R"/etc/firefox/distribution.ini; do
+    [[ -f "$f" ]] || continue
+    grep -qiE 'linux ?mint|linuxmint' "$f" || continue
+    sed -i -E "/homepage/ s#https?://[A-Za-z0-9./_?=&%-]*linuxmint[A-Za-z0-9./_?=&%-]*#about:home#g; /^id=/! { /:\/\// ! s/Linux ?Mint/$(esc "$NAME")/gI }" "$f"; note "firefox distribution: $f"
+  done
+  for f in "$R"/etc/skel/.local/share/applications/*.desktop; do
+    [[ -f "$f" ]] || continue
+    grep -qiE '^(Name|GenericName|Comment)(\[[^]]*\])?=.*linux ?mint' "$f" || continue
+    sed -i -E "/^(Name|GenericName|Comment)(\[[^]]*\])?=/ s/Linux ?Mint/$(esc "$NAME")/gI" "$f"; note "new-user template: $(basename "$f")"
+  done
+  # 9. Mint's System Reports page builds its "Operating System" line from a name written in
+  #    its Python code. Only that exact line is edited; a Mint update that restores it is
+  #    fixed again by the apt hook (/etc/apt/apt.conf.d/99lonestar-rebrand).
+  while IFS= read -r f; do
+    [[ -n "$f" ]] || continue
+    sed -i -E "s/^([[:space:]]*distribution = )\"Linux Mint\"[[:space:]]*$/\1\"$(esc "$NAME")\"/" "$f"; note "program text: ${f#"$R"}"
+  done < <(grep -rlE --include='*.py' '^[[:space:]]*distribution = "Linux Mint"[[:space:]]*$' "$R/usr/lib/linuxmint" 2>/dev/null)
+  if [[ $changed -gt 0 && -z "$R" ]]; then
+    update-desktop-database -q /usr/share/applications /usr/local/share/applications 2>/dev/null || true
+    update-grub >/dev/null 2>&1 || true
+  fi
+}
+
+# What still says Mint where a person would see it (read-only)
+scan() {
+  local n=0 hit
+  echo "Places that still show \"Linux Mint\" or link to a Mint site:"
+  for hit in $(grep -rlI -iE 'linux ?mint|linuxmint\.com' \
+      "$R/usr/lib/os-release" "$R/etc/lsb-release" "$R/etc/issue" "$R/etc/issue.net" "$R/etc/motd" \
+      "$R/etc/update-motd.d" "$R/etc/skel" "$R/etc/xdg/autostart" "$R/etc/firefox" "$R/usr/lib/firefox/distribution" \
+      "$R/usr/share/applications" "$R/usr/local/share/applications" "$R/usr/share/desktop-directories" 2>/dev/null |
+      grep -vE '/lonestar-|\.(distrib|dpkg-[a-z]+)$' ); do
+    # os-release keeps ID=linuxmint on purpose
+    case "$hit" in */os-release) grep -vE '^(ID|ID_LIKE)=' "$hit" | grep -qiE 'linux ?mint|linuxmint\.com' || continue ;; esac
+    case "$hit" in */distribution.ini) grep -vE '^id=' "$hit" | grep -qiE 'linux ?mint|linuxmint\.com' || continue ;; esac
+    # a menu entry already overridden in /usr/local is fine
+    case "$hit" in "$R"/usr/share/applications/*) [[ -f "$R/usr/local/share/applications/$(basename "$hit")" ]] && ! grep -qiE 'linux ?mint' "$R/usr/local/share/applications/$(basename "$hit")" && continue ;; esac
+    echo "  ${hit#"$R"}"; n=$((n+1))
+  done
+  for hit in $(grep -rlE --include='*.py' '^[[:space:]]*[A-Za-z_]+ = "Linux Mint"[[:space:]]*$' "$R/usr/lib/linuxmint" 2>/dev/null); do
+    echo "  ${hit#"$R"}  (program text)"; n=$((n+1))
+  done
+  [[ $n -eq 0 ]] && echo "  none found"
+  echo "Kept on purpose so updates work: ID=linuxmint, mint-* packages, the Mint apt repository."
+  return 0
+}
+
+if [[ "$mode" == check ]]; then scan; exit 0; fi
+echo "$FULL: rebranding"
+apply_all
+[[ $changed -eq 0 ]] && echo "  already done - nothing to change" || echo "  $changed change(s)"
+scan

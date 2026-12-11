@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Ragtime
+GenericName=HF chat and file transfer (Data2G)
+Comment=Chat, send files and voice messages over HF with Data2G. Starts through LoneStar Shack (profile "Data2G chat")
+Exec=lonestar-shack
+Icon=/usr/share/lonestar/branding/lonestar-logo.svg
+Terminal=false
+Categories=HamRadio;Network;
+Keywords=ragtime;data2g;chat;hf;files;

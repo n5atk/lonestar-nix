@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# lonestar-voacap-install - install VOACAP (voacapl engine + pythonprop GUI "voacapgui").
+# Used by the ISO build (module 25) and on an installed system:  sudo lonestar-voacap-install
+#
+# Tries, in order:
+#   1. this system's own apt sources       (Mint 27 / Ubuntu 26.04 have both packages)
+#   2. Ubuntu's archive .debs, newest first (each checked with apt first - never forces anything)
+#   3. compiling from the authors' GitHub source (with the flags gfortran 10+ needs)
+set -uo pipefail
+[[ $EUID -eq 0 ]] || { echo "Run as root: sudo $0"; exit 1; }
+LOG="${LOG_DIR:-/var/log/lonestar-build}/voacap-install.log"; mkdir -p "$(dirname "$LOG")"
+POOL="${LONESTAR_UBUNTU_POOL:-http://archive.ubuntu.com/ubuntu/pool/universe}"
+ARCH="$(dpkg --print-architecture)"
+say() { echo "voacap: $*"; echo "$(date '+%F %T') $*" >> "$LOG"; }
+have() { command -v voacapl >/dev/null && command -v voacapgui >/dev/null; }
+export DEBIAN_FRONTEND=noninteractive
+have && { say "already installed"; exit 0; }
+
+# ---- 1. apt
+if apt-cache show voacapl >/dev/null 2>&1 && apt-cache show pythonprop >/dev/null 2>&1; then
+  apt-get install -y voacapl pythonprop </dev/null >>"$LOG" 2>&1 && have && { say "installed from apt"; exit 0; }
+fi
+
+# ---- 2. Ubuntu archive .debs (newest version first, oldest last)
+listing() { curl -fsSL --connect-timeout 20 "$POOL/$1/" 2>>"$LOG" | grep -oE 'href="[^"]+\.deb"' | cut -d'"' -f2 | sed 's|.*/||' | sort -u; }
+tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
+v_files="$(listing v/voacapl)"; p_files="$(listing p/pythonprop)"
+pyprop="$(grep -E "^pythonprop_.*_(all|$ARCH)\.deb$" <<<"$p_files" | sort -V | tail -1)"
+if [[ -n "$pyprop" ]]; then
+  for ver in $(grep -oE "^voacapl_[^_]+_$ARCH\.deb$" <<<"$v_files" | cut -d_ -f2 | sort -Vr); do
+    data="voacapl-data_${ver}_all.deb"; eng="voacapl_${ver}_$ARCH.deb"
+    debs=("$tmp/$eng" "$tmp/$pyprop")
+    grep -qx "$data" <<<"$v_files" && debs=("$tmp/$data" "${debs[@]}")
+    ok=1
+    for d in "${debs[@]}"; do
+      f="$(basename "$d")"; [[ -s "$d" ]] && continue
+      case "$f" in pythonprop_*) dir=p/pythonprop ;; *) dir=v/voacapl ;; esac
+      curl -fsSL --connect-timeout 20 -o "$d" "$POOL/$dir/$f" 2>>"$LOG" || { ok=0; break; }
+    done
+    [[ $ok -eq 1 ]] || continue
+    # Dry run first: only install if every dependency is satisfiable on this base.
+    if apt-get install -s "${debs[@]}" </dev/null >>"$LOG" 2>&1; then
+      apt-get install -y "${debs[@]}" </dev/null >>"$LOG" 2>&1 && have && { say "installed Ubuntu packages voacapl $ver + ${pyprop%%_amd64.deb}"; exit 0; }
+    else
+      say "voacapl $ver needs newer libraries than this system has - trying an older one"
+    fi
+    rm -f "$tmp/$eng" "$tmp/$data"
+  done
+fi
+
+# ---- 3. compile from source
+build() {   # build <github repo> <name>
+  local repo="$1" name="$2" src="/usr/local/src/$2"
+  rm -rf "$src"
+  git clone --depth 1 "https://github.com/$repo.git" "$src" >>"$LOG" 2>&1 || return 1
+  ( cd "$src" || exit 1
+    # Old Fortran code: gfortran 10+ refuses it unless told to accept legacy argument passing.
+    export FFLAGS="-O2 -std=legacy -fallow-argument-mismatch -w" FCFLAGS="-O2 -std=legacy -fallow-argument-mismatch -w"
+    if [[ ! -x configure ]]; then
+      if [[ -x autogen.sh ]]; then ./autogen.sh; elif [[ -x autogen ]]; then ./autogen; else autoreconf -fi; fi
+    fi
+    ./configure --prefix=/usr/local && make -j"$(nproc)" && make install ) >>"$LOG" 2>&1
+}
+command -v voacapl >/dev/null || build jawatson/voacapl voacapl || say "voacapl source build failed"
+command -v voacapl >/dev/null && ! command -v voacapgui >/dev/null && { build jawatson/pythonprop pythonprop || say "pythonprop source build failed"; }
+have && { say "compiled from source"; exit 0; }
+say "VOACAP could not be installed - see $LOG"
+exit 1

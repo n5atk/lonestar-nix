@@ -1,0 +1,13 @@
+# Digital modes and rig control
+fldigi
+flrig
+flmsg
+flamp
+flwrap
+wsjtx
+js8call
+libhamlib-utils
+pavucontrol
+alsa-utils
+trustedqsl
+pulseaudio-utils

@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# lonestar-pactor-setup - tell LoneStar which PACTOR modem you have and where it is plugged in.
+#   no options        asks you (pick the modem, the port, the speed, how the radio is controlled)
+#   --model NAME --port DEV --baud N --radio modem|cat|none     non-interactive (used by tests)
+#   --show            print what is saved        --forget   remove the PACTOR modem
+# Saved in ~/.config/lonestar/station.conf (PACTOR_*). Winlink Express (Wine) then gets the modem
+# on COM3 and Pat gets a "pactor" transport (Pat's PACTOR support is experimental).
+set -uo pipefail
+CONF="$HOME/.config/lonestar"; STATION="$CONF/station.conf"; mkdir -p "$CONF"; touch "$STATION"
+ICON=/usr/share/lonestar/branding/lonestar-logo.svg
+z() { zenity --window-icon="$ICON" "$@" 2>/dev/null; }
+# model | family | default baud | note
+MODELS='SCS P4dragon DR-7800 (PACTOR-1/2/3/4)|scs|115200
+SCS P4dragon DR-7400 (PACTOR-1/2/3)|scs|115200
+SCS PTC-IIIusb (PACTOR-1/2/3)|scs|57600
+SCS PTC-IIex / PTC-IIpro / PTC-II (PACTOR-1/2)|scs|38400
+SCS PTC-IIusb (PACTOR-1/2)|scs|57600
+Kantronics KAM-XL / KAM 98 / KAM+ (PACTOR-1)|kantronics|19200
+Kantronics KPC-9612+ (PACTOR-1)|kantronics|19200
+Timewave / AEA PK-232, PK-900, DSP-599zx (PACTOR-1)|timewave|9600
+MFJ-1278B (PACTOR-1)|timewave|9600
+Other PACTOR modem|other|57600'
+get() { grep -E "^$1=" "$STATION" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d "\"'"; }
+put() {  # put KEY VALUE
+  local v="${2//\\/\\\\}"; v="${v//&/\\&}"; v="${v//|/\\|}"
+  if grep -q "^$1=" "$STATION"; then sed -i "s|^$1=.*|$1=\"$v\"|" "$STATION"; else echo "$1=\"$2\"" >> "$STATION"; fi
+}
+del() { sed -i "/^$1=/d" "$STATION"; }
+KEYS="PACTOR_MODEL PACTOR_FAMILY PACTOR_PORT PACTOR_BAUD PACTOR_RADIO"
+
+model="" port="" baud="" radio=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --show) for k in $KEYS; do echo "$k=$(get $k)"; done; exit 0 ;;
+    --forget) for k in $KEYS; do del $k; done
+              python3 - <<'PY' 2>/dev/null
+import json, os
+p = os.path.expanduser("~/.config/pat/config.json")
+try: cfg = json.load(open(p))
+except Exception: raise SystemExit
+cfg.pop("pactor", None); json.dump(cfg, open(p, "w"), indent=2)
+PY
+              lonestar-wine-comports >/dev/null 2>&1; echo "PACTOR modem removed."; exit 0 ;;
+    --model) model="$2"; shift 2 ;; --port) port="$2"; shift 2 ;;
+    --baud) baud="$2"; shift 2 ;;   --radio) radio="$2"; shift 2 ;;
+    *) echo "unknown option $1"; exit 2 ;;
+  esac
+done
+
+if [[ -z "$model" ]]; then
+  args=(); while IFS='|' read -r n f b; do args+=("$n"); done <<<"$MODELS"
+  model="$(z --list --title="PACTOR modem" --width=560 --height=420 --text="Which PACTOR modem do you have?" \
+           --column="Modem" "${args[@]}")" || exit 0
+  [[ -n "$model" ]] || exit 0
+fi
+family=other; dbaud=57600
+while IFS='|' read -r n f b; do [[ "$n" == "$model" ]] && { family="$f"; dbaud="$b"; }; done <<<"$MODELS"
+
+if [[ -z "$port" ]]; then
+  cands=(); skip="$(for k in RIG_PORT PTT_PORT KISS_PORT FM_PTT_PORT FM_KISS_PORT; do get $k; done)"
+  for d in /dev/serial/by-id/*; do
+    [[ -e "$d" ]] || continue
+    grep -qxF "$d" <<<"$skip" && continue
+    cands+=("$d")
+  done
+  if [[ ${#cands[@]} -eq 0 ]]; then
+    z --warning --width=480 --text="No unused USB serial port found.\n\nPlug the modem's USB cable in (and switch the modem on), then run this again.\nFor a modem on a serial-to-USB adapter, plug in the adapter."
+    exit 1
+  fi
+  port="$(z --list --title="PACTOR modem port" --width=640 --height=320 \
+          --text="Which port is the <b>$model</b> on?\n(Unplug and replug the modem to see which entry appears.)" \
+          --column="Port" "${cands[@]}")" || exit 0
+  [[ -n "$port" ]] || exit 0
+fi
+
+if [[ -z "$baud" ]]; then
+  baud="$(z --list --radiolist --title="Modem speed" --width=460 --height=340 \
+          --text="Serial speed between the computer and the modem.\nThe default for this modem is <b>$dbaud</b>; change it only if the modem is set differently (USB modems mostly ignore this)." \
+          --column="" --column="Baud" $( for b in 9600 19200 38400 57600 115200; do [[ $b == "$dbaud" ]] && echo TRUE $b || echo FALSE $b; done ) )" || exit 0
+  [[ -n "$baud" ]] || baud="$dbaud"
+fi
+
+if [[ -z "$radio" ]]; then
+  r="$(z --list --radiolist --title="Radio control" --width=620 --height=320 \
+       --text="How is the radio controlled while you use PACTOR?" --column="" --column="id" --column="" --hide-column=2 --print-column=2 \
+       TRUE modem "The modem's radio cable controls the radio (frequency/PTT through the modem)" \
+       FALSE cat  "A separate CAT cable from the computer controls the radio (LoneStar's auto-detect)" \
+       FALSE none "I tune the radio by hand")" || exit 0
+  radio="${r:-modem}"
+fi
+
+[[ "$port" == /dev/* ]] || { echo "Not a device path: $port"; exit 1; }
+[[ "$baud" =~ ^[0-9]+$ ]] || { echo "Bad baud: $baud"; exit 1; }
+[[ "$radio" =~ ^(modem|cat|none)$ ]] || { echo "Bad radio mode: $radio"; exit 1; }
+put PACTOR_MODEL "$model"; put PACTOR_FAMILY "$family"; put PACTOR_PORT "$port"; put PACTOR_BAUD "$baud"; put PACTOR_RADIO "$radio"
+
+# Pat: PACTOR transport (experimental - written only when Pat has a config already)
+python3 - "$port" "$baud" <<'PY' 2>/dev/null
+import json, os, sys
+p = os.path.expanduser("~/.config/pat/config.json")
+try: cfg = json.load(open(p))
+except Exception: raise SystemExit
+a = cfg.setdefault("pactor", {})
+a["path"] = sys.argv[1]; a["baudrate"] = int(sys.argv[2])
+json.dump(cfg, open(p, "w"), indent=2)
+PY
+# Wine: the modem becomes COM3
+lonestar-wine-comports >/dev/null 2>&1
+
+if [[ -z "${LONESTAR_QUIET:-}" ]] && command -v zenity >/dev/null && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+  case "$radio" in
+    modem) rc="In Winlink Express, <b>Radio Setup</b>: choose the modem as the radio controller (the modem's own radio port)." ;;
+    cat)   rc="In Winlink Express, <b>Radio Setup</b>: your radio model on <b>COM1</b> (LoneStar maps the CAT port there)." ;;
+    *)     rc="Tune the radio yourself before you connect." ;;
+  esac
+  z --info --width=560 --title="PACTOR modem saved" --text="<b>$model</b> on <b>$port</b> at <b>$baud</b>.\n\nIn <b>Winlink Express</b> (Wine):\n• Open Session: <b>Pactor</b>, then Pactor TNC Setup: type <b>${family^^}</b> / the modem model, serial port <b>COM3</b>, speed <b>$baud</b>\n• $rc\n\nStart it from LoneStar Shack: <i>Winlink over PACTOR (Winlink Express)</i>.\nPat also gets a PACTOR option (experimental): <i>Winlink over PACTOR (Pat)</i>."
+fi
+echo "PACTOR modem: $model | $port | $baud | radio=$radio"

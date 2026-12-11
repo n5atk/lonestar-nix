@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# lonestar-offline-pack - download offline reference data for grid-down use.
+set -uo pipefail
+DEST="${LONESTAR_OFFLINE_DIR:-$HOME/Offline}"
+mkdir -p "$DEST"/{kiwix,maps}
+z() { zenity "$@" 2>/dev/null; }
+
+newest_zim() {  # newest_zim <dir> <prefix>  -> full URL of newest file
+  local base="https://download.kiwix.org/zim/$1/"
+  local f; f="$(curl -fsSL "$base" | grep -oE "$2_[0-9]{4}-[0-9]{2}\.zim" | sort -u | tail -1)"
+  [[ -n "$f" ]] && echo "$base$f"
+}
+
+choices="$(z --list --checklist --width=640 --height=440 --title="LoneStar offline pack" \
+  --text="Saved to $DEST. Sizes are approximate - check free disk space first." \
+  --column=Get --column=id --column=Content --column=Size --hide-column=2 --print-column=2 --separator=" " \
+  TRUE  wiki-top   "Wikipedia - top 100 articles with images (test pack)" "~300 MB" \
+  FALSE wiki-mini  "Wikipedia - all English articles, intro only" "~12 GB" \
+  FALSE wiki-nopic "Wikipedia - all English articles, no images" "~50 GB" \
+  TRUE  wikimed    "WikiMed medical encyclopedia (English)" "~2 GB" \
+  TRUE  ifixit     "iFixit repair guides" "~3 GB" \
+  FALSE gutenberg  "Project Gutenberg library" "~70 GB" \
+  FALSE map-texas  "Texas map for Garmin GPS units (and QMapShack)" "~560 MB" \
+  FALSE map-nav    "More maps: other states/regions, USA car navigation" "opens Garmin GPS Maps" )" || exit 0
+
+get() {  # get <url> <dest-dir>
+  [[ -n "$1" ]] || { echo "# Could not find a current download link"; return; }
+  echo "# Downloading $(basename "$1")"
+  wget -c -q --show-progress -P "$2" "$1" 2>&1 | stdbuf -oL tr '\r' '\n' | grep -oE '[0-9]+%' | tr -d '%'
+}
+
+(
+for c in $choices; do
+  case "$c" in
+    wiki-top)   get "$(newest_zim wikipedia wikipedia_en_100_maxi)" "$DEST/kiwix" ;;
+    wiki-mini)  get "$(newest_zim wikipedia wikipedia_en_all_mini)" "$DEST/kiwix" ;;
+    wiki-nopic) get "$(newest_zim wikipedia wikipedia_en_all_nopic)" "$DEST/kiwix" ;;
+    wikimed)    get "$(newest_zim wikipedia wikipedia_en_medicine_maxi)" "$DEST/kiwix" ;;
+    ifixit)     get "$(newest_zim ifixit ifixit_en_all)" "$DEST/kiwix" ;;
+    gutenberg)  get "$(newest_zim gutenberg gutenberg_en_all)" "$DEST/kiwix" ;;
+    map-texas)  (lonestar-maps --texas &) ;;
+    map-nav)    (lonestar-maps &) ;;
+  esac
+done
+) | z --progress --title="LoneStar offline pack" --width=520 --auto-close
+
+z --info --width=460 --text="Offline files are in <b>$DEST</b>.\n\n• Kiwix: open the Kiwix app and add the .zim files from $DEST/kiwix\n• Maps: in QMapShack, File > Setup Map Paths > add $DEST/maps/garmin\n• To put a map on a Garmin GPS: Menu → Garmin GPS Maps → Copy\n• Everyday maps and directions: Menu → Maps (Organic Maps) - download your area inside the app"

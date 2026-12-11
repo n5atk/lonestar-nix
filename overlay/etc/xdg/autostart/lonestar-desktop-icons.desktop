@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=LoneStar desktop icons
+Comment=Put LoneStar Shack and Stop LoneStar Shack on the desktop (first login only)
+Exec=lonestar-desktop-icons
+Icon=/usr/share/lonestar/branding/lonestar-logo.svg
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

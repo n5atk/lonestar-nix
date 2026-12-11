@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>E-Comm Quick Reference</title>
+<style>
+:root{--bg:#f8fafc;--fg:#0f172a;--mut:#475569;--line:#cbd5e1;--acc:#b45309;--card:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1424;--fg:#e2e8f0;--mut:#94a3b8;--line:#1e3a64;--acc:#f59e0b;--card:#0f1d33}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 "DejaVu Sans",system-ui,sans-serif}
+header{padding:20px 16px 8px;max-width:1100px;margin:auto}h1{margin:0;font-size:26px}h1 span{color:var(--acc)}
+header p{margin:4px 0 0;color:var(--mut)}
+main{max-width:1100px;margin:auto;padding:8px 16px 40px;display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+h2{font-size:15px;margin:0 0 8px;color:var(--acc);text-transform:uppercase;letter-spacing:.05em}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:3px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{color:var(--mut);font-weight:600}td.f{font-family:"DejaVu Sans Mono",monospace;white-space:nowrap}
+.note{color:var(--mut);font-size:13px;margin:6px 0 0}td[contenteditable]{background:rgba(245,158,11,.08)}
+@media print{body{background:#fff;color:#000}main{display:block}section{break-inside:avoid;margin-bottom:10px;border-color:#999}}
+</style></head><body>
+<header><h1>★ LoneStar <span>*Nix</span> · E-Comm Quick Reference</h1>
+<p>Print this page (Ctrl+P) for your go-kit. Frequencies in MHz. Check current band plans and local practice. Your license class sets where you can transmit.</p></header>
+<main>
+<section><h2>Your local nets (click to edit, then print)</h2>
+<table><tr><th>Net / Repeater</th><th>Freq / Tone</th><th>When</th></tr>
+<tr><td contenteditable>County ARES/RACES</td><td contenteditable class="f"></td><td contenteditable></td></tr>
+<tr><td contenteditable>Primary repeater</td><td contenteditable class="f"></td><td contenteditable></td></tr>
+<tr><td contenteditable>Backup simplex</td><td contenteditable class="f"></td><td contenteditable></td></tr>
+<tr><td contenteditable>HF state net</td><td contenteditable class="f"></td><td contenteditable></td></tr>
+<tr><td contenteditable>Nearest Winlink RMS</td><td contenteditable class="f"></td><td contenteditable></td></tr></table>
+<p class="note">Edits are not saved. Print right after editing. Pat can list nearby Winlink gateways: <code>pat rmslist -s -b 2m</code></p></section>
+
+<section><h2>National simplex calling</h2>
+<table><tr><th>Band</th><th>Frequency</th></tr>
+<tr><td>2 m FM</td><td class="f">146.520</td></tr><tr><td>1.25 m FM</td><td class="f">223.500</td></tr>
+<tr><td>70 cm FM</td><td class="f">446.000</td></tr><tr><td>6 m FM</td><td class="f">52.525</td></tr>
+<tr><td>10 m FM</td><td class="f">29.600</td></tr><tr><td>2 m SSB</td><td class="f">144.200</td></tr></table></section>
+
+<section><h2>Digital modes (USB dial)</h2>
+<table><tr><th>Band</th><th>FT8</th><th>JS8Call</th></tr>
+<tr><td>80 m</td><td class="f">3.573</td><td class="f">3.578</td></tr>
+<tr><td>40 m</td><td class="f">7.074</td><td class="f">7.078</td></tr>
+<tr><td>30 m</td><td class="f">10.136</td><td class="f">10.130</td></tr>
+<tr><td>20 m</td><td class="f">14.074</td><td class="f">14.078</td></tr>
+<tr><td>17 m</td><td class="f">18.100</td><td class="f">18.104</td></tr>
+<tr><td>15 m</td><td class="f">21.074</td><td class="f">21.078</td></tr>
+<tr><td>10 m</td><td class="f">28.074</td><td class="f">28.078</td></tr>
+<tr><td>6 m</td><td class="f">50.313</td><td class="f">50.318</td></tr></table>
+<p class="note">Winlink HF and VARA frequencies depend on the gateway. Use the Pat/Winlink gateway list.</p></section>
+
+<section><h2>APRS &amp; packet</h2>
+<table><tr><td>North America APRS</td><td class="f">144.390</td></tr>
+<tr><td>ISS APRS digipeater</td><td class="f">145.825</td></tr>
+<tr><td>HF APRS (300 bd, LSB)</td><td class="f">10.1476</td></tr></table>
+<p class="note">Direwolf AX.25 port name in LoneStar: <code>radio</code>. Pat VHF packet: <code>pat connect ax25:///GATEWAY-10</code></p></section>
+
+<section><h2>60 m channels (USB, 100 W PEP)</h2>
+<table><tr><th>Ch</th><th>Dial</th><th>Ch</th><th>Dial</th></tr>
+<tr><td>1</td><td class="f">5.3305</td><td>4</td><td class="f">5.3715</td></tr>
+<tr><td>2</td><td class="f">5.3465</td><td>5</td><td class="f">5.4035</td></tr>
+<tr><td>3</td><td class="f">5.3570</td><td></td><td></td></tr></table>
+<p class="note">US also allows a 5351.5–5366.5 kHz segment. Check the current FCC/ARRL rules.</p></section>
+
+<section><h2>Non-ham services (listen / license-free)</h2>
+<table><tr><td>NOAA Weather Radio</td><td class="f">162.400–162.550</td></tr>
+<tr><td>Marine Ch 16 (distress)</td><td class="f">156.800</td></tr>
+<tr><td>FRS/GMRS Ch 1</td><td class="f">462.5625</td></tr>
+<tr><td>MURS 1–5</td><td class="f">151.820 · 151.880 · 151.940 · 154.570 · 154.600</td></tr>
+<tr><td>CB Ch 9 (emergency) / 19</td><td class="f">27.065 / 27.185</td></tr></table></section>
+
+<section><h2>ICS forms (flmsg)</h2>
+<table><tr><td>ICS-213</td><td>General message</td></tr><tr><td>ICS-205</td><td>Radio communications plan</td></tr>
+<tr><td>ICS-205A</td><td>Communications list</td></tr><tr><td>ICS-214</td><td>Activity log</td></tr>
+<tr><td>ICS-309</td><td>Communications log</td></tr><tr><td>ARRL Radiogram</td><td>NTS traffic</td></tr></table>
+<p class="note">Radiogram precedence: <b>EMERGENCY</b> (spell it out) · P Priority · W Welfare · R Routine</p></section>
+
+<section><h2>Net procedure</h2>
+<p style="margin:0">Listen first. Give your call, then say who you want ("Net control, KF5ABC"). Wait to be recognized. Keep traffic short and plain. Say <b>"break, break"</b> only for emergency or priority traffic. Write down every message (ICS-309). Read numbers back figure by figure. ID at least every 10 minutes and at the end.</p></section>
+
+<section><h2>Phonetic alphabet</h2>
+<p style="margin:0;font-family:'DejaVu Sans Mono',monospace;font-size:13px;columns:3">Alfa Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliett Kilo Lima Mike November Oscar Papa Quebec Romeo Sierra Tango Uniform Victor Whiskey X-ray Yankee Zulu</p></section>
+
+<section><h2>LoneStar commands</h2>
+<table><tr><td class="f">lonestar-shack</td><td>Start a station profile</td></tr>
+<tr><td class="f">lonestar-shack --stop</td><td>Kill all radio programs</td></tr>
+<tr><td class="f">lonestar-grid EM10dg FN31pr</td><td>Distance / bearing</td></tr>
+<tr><td class="f">lonestar-grid --gps</td><td>Grid from GPS</td></tr>
+<tr><td class="f">lonestar-prop</td><td>Band conditions / solar data</td></tr>
+<tr><td class="f">lonestar-maps --copy</td><td>Copy maps to a Garmin</td></tr>
+<tr><td class="f">rigctl -l | grep -i icom</td><td>Find Hamlib rig number</td></tr>
+<tr><td class="f">~/.local/state/lonestar/logs</td><td>Shack program logs</td></tr></table></section>
+</main></body></html>

@@ -1,0 +1,49 @@
+# Source packages to build from Linux Mint's source, in dependency order (libraries first).
+# One name per line; '#' starts a comment. A name Mint does not publish is skipped with a
+# warning, and a package that fails to build is retried once after the others. Edit freely.
+#
+# --- shared libraries and desktop base
+xapp
+cinnamon-desktop
+cjs
+muffin
+cinnamon-settings-daemon
+cinnamon-session
+cinnamon-screensaver
+cinnamon-control-center
+nemo
+cinnamon
+cinnamon-translations
+# --- Mint's own tools and the files that say "Linux Mint"
+mint-common
+mintsystem
+mint-info-cinnamon
+mintreport
+mintupdate
+mintinstall
+mintsources
+mintwelcome
+mintbackup
+mintstick
+mintupgrade
+mintdrivers
+mint-meta
+# --- look and feel
+mint-themes
+mint-y-icons
+mint-x-icons
+mint-artwork
+# slick-greeter: not built. Mint's 2.2.6 needs lightdm-vala, which Ubuntu 24.04 does not have, and the Ubuntu 2.0.1 would be older than Mint's binary anyway (apt keeps the higher version). The installed Mint one is used; lonestar-rebrand brands it.
+lightdm-settings
+# --- apps Mint writes
+xed
+xreader
+xviewer
+pix
+warpinator
+webapp-manager
+hypnotix
+bulky
+sticky
+thingy
+timeshift

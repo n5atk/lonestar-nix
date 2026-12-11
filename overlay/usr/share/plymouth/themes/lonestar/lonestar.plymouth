@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=LoneStar *Nix
+Description=LoneStar *Nix boot splash
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/lonestar
+ScriptFile=/usr/share/plymouth/themes/lonestar/lonestar.script

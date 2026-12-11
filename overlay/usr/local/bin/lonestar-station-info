@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Helper for conky: prints one field from station.conf, or shack state.
+f="$HOME/.config/lonestar/station.conf"
+case "$1" in
+  shack) systemctl --user is-active --quiet lonestar-shack.slice 2>/dev/null && echo '${color #4ade80}ON${color}' || echo '${color #94a3b8}OFF${color}';;
+  mode)  a="$HOME/.local/state/lonestar/active"
+         on=""
+         systemctl --user is-active --quiet lonestar-shack.slice 2>/dev/null && on=1
+         [[ -f "$a" ]] && pgrep -u "$USER" -f 'lonestar-shack$' >/dev/null && on=1
+         if [[ -n "$on" ]]; then
+           echo '${color #f59e0b}${font DejaVu Sans:bold:size=12}RADIO MODE${font}${color}'
+           echo "\${color3}$(cut -c1-34 "$a" 2>/dev/null || echo Shack)\${color}"
+         else
+           echo '${color #60a5fa}${font DejaVu Sans:bold:size=12}DAILY DRIVER${font}${color}'
+           echo '${color3}no radio programs running${color}'
+         fi;;
+  net)   i="$(ip -4 route show default 2>/dev/null | awk '{print $5; exit}')"
+         [[ -n "$i" ]] && echo "\${color3}DN  \${color}\${downspeed $i}\${alignr}\${color3}UP \${color}\${upspeed $i}" \
+                       || echo '${color3}offline${color}';;
+  radio) RIG_LABEL="" RIG_PORT=""; [[ -f "$f" ]] && source "$f"   # shellcheck disable=SC1090
+         if [[ -n "$RIG_PORT" && -e "$RIG_PORT" ]]; then echo "${RIG_LABEL:-USB radio} - plugged in"
+         elif [[ -n "$RIG_LABEL" ]]; then echo "$RIG_LABEL - not plugged in"
+         else echo "none yet (found when the Shack starts)"; fi | cut -c1-34;;
+  apps)  systemctl --user list-units --plain --no-legend 'shack-*' 2>/dev/null | awk '{sub(/^shack-/,"",$1); sub(/\.service$/,"",$1); printf "%s ", $1}';;
+  header) # Line under the title: "K5ABC   EM10dg" once Station Setup has run. Before that it
+         # prints nothing, so no empty line appears (the newline is part of this output).
+         CALLSIGN="" GRID=""; [[ -f "$f" ]] && source "$f" 2>/dev/null   # shellcheck disable=SC1090
+         t="${CALLSIGN}${CALLSIGN:+${GRID:+   }}${GRID}"
+         [[ -n "$t" ]] && printf '\n${color3}${font DejaVu Sans Mono:bold:size=11}%s${font}${color}' "$t";;
+  *)     [[ -f "$f" ]] && { v="$(grep -E "^$1=" "$f" | cut -d= -f2- | tr -d '"')"; echo "${v:-—}"; } || echo "—";;
+esac

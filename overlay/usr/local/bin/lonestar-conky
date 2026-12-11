@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# lonestar-conky - start the LoneStar Panel (one copy).
+#
+# The panel is a normal window: drag it by its title bar and it stays where you
+# put it next time (position saved every few seconds while it runs).
+#
+#   lonestar-conky            start (waits for the desktop at login)
+#   lonestar-conky --now      start right away
+#   lonestar-conky --pin      glue it to the desktop: no title bar, behind windows
+#   lonestar-conky --window   movable window with a title bar (default)
+#   lonestar-conky --reset    put it back in the top-right corner
+#   lonestar-conky --stop     close it
+#   lonestar-conky --toggle   open it if closed, close it if open (menu: LoneStar Panel On/Off)
+set -uo pipefail
+CONF_DIR="$HOME/.config/lonestar"; PANEL="$CONF_DIR/panel.conf"
+RUN_DIR="${XDG_RUNTIME_DIR:-/tmp}/lonestar-$USER"; RUN_CONF="$RUN_DIR/conky.conf"
+mkdir -p "$CONF_DIR" "$RUN_DIR"
+
+base=/etc/lonestar/conky.conf
+[[ -f "$CONF_DIR/conky.conf" ]] && base="$CONF_DIR/conky.conf"
+
+PANEL_MODE=window PANEL_X="" PANEL_Y=""
+# shellcheck disable=SC1090
+[[ -f "$PANEL" ]] && source "$PANEL"
+save_panel() { printf 'PANEL_MODE=%s\nPANEL_X=%s\nPANEL_Y=%s\n' "$PANEL_MODE" "$PANEL_X" "$PANEL_Y" > "$PANEL"; }
+
+# Running = a live conky process (ignores already-exited "zombie" entries).
+running() { ps -u "$USER" -o stat=,comm= 2>/dev/null | awk '$2=="conky" && $1 !~ /^Z/ {f=1} END {exit !f}'; }
+stop() {
+  pkill -u "$USER" -f 'lonestar-conky --watch' 2>/dev/null
+  pkill -u "$USER" -x conky 2>/dev/null
+  local i; for i in 1 2 3 4 5 6; do running || break; sleep 0.5; done
+}
+
+START=wait
+case "${1:-}" in
+  --stop)   stop; exit 0 ;;
+  --toggle) if running; then stop; exit 0; fi; START=now ;;
+  --pin)    PANEL_MODE=pinned; save_panel; stop; START=now ;;
+  --window) PANEL_MODE=window; save_panel; stop; START=now ;;
+  --reset)  PANEL_X="" PANEL_Y=""; save_panel; stop; START=now ;;
+  --now)    START=now ;;
+  --watch)  # background: remember where the user drags the window
+    command -v xdotool >/dev/null || exit 0
+    while running; do
+      sleep 5
+      w="$(xdotool search --onlyvisible --name '^LoneStar Panel$' 2>/dev/null | head -1)"
+      [[ -n "$w" ]] || continue
+      eval "$(xdotool getwindowgeometry --shell "$w" 2>/dev/null | grep -E '^(X|Y)=')"
+      [[ -n "${X:-}" && -n "${Y:-}" ]] || continue
+      if [[ "$X" != "$PANEL_X" || "$Y" != "$PANEL_Y" ]]; then PANEL_X="$X" PANEL_Y="$Y"; save_panel; fi
+    done
+    exit 0 ;;
+esac
+
+running && exit 0
+[[ "$START" == wait ]] && sleep 8   # let Cinnamon finish drawing the desktop
+
+# Build this session's config from the base one + saved mode/position.
+sed_args=()
+if [[ "$PANEL_MODE" == pinned ]]; then
+  sed_args+=(-e "s/own_window_type *= *'[a-z]*'/own_window_type = 'desktop'/"
+             -e "s/own_window_hints *= *'[^']*'/own_window_hints = 'undecorated,below,sticky,skip_taskbar,skip_pager'/")
+fi
+if [[ "$PANEL_X" =~ ^[0-9]+$ && "$PANEL_Y" =~ ^[0-9]+$ ]]; then
+  sed_args+=(-e "s/alignment *= *'[a-z_]*'/alignment = 'top_left'/"
+             -e "s/gap_x *= *[0-9-]*/gap_x = $PANEL_X/" -e "s/gap_y *= *[0-9-]*/gap_y = $PANEL_Y/")
+fi
+if [[ ${#sed_args[@]} -gt 0 ]]; then sed "${sed_args[@]}" "$base" > "$RUN_CONF"; else cp -f "$base" "$RUN_CONF"; fi
+
+conky -c "$RUN_CONF" >/dev/null 2>&1 &
+[[ "$PANEL_MODE" == window ]] && { sleep 3; setsid "$0" --watch >/dev/null 2>&1 < /dev/null & }
+exit 0

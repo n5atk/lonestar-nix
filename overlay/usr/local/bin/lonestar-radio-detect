@@ -1,0 +1,344 @@
+#!/usr/bin/env bash
+# lonestar-radio-detect - find the radio, its CAT port, baud rate, sound card and PTT,
+# and save them to ~/.config/lonestar/station.conf. Runs every time LoneStar Shack starts,
+# so plugging in a different radio just works.
+#
+# Every radio it has seen is remembered in ~/.config/lonestar/radios/ (one file per radio,
+# told apart by the USB serial number of its cable), so going from the shack rig to the
+# truck rig asks nothing the second time.
+#
+#   lonestar-radio-detect             detect; ask only what it can't work out by itself
+#   lonestar-radio-detect --quiet     never ask
+#   lonestar-radio-detect --choose    pick which plugged-in radio to use (Shack: Choose radio)
+#   lonestar-radio-detect --dual on|off   use an HF rig and an FM rig at the same time
+#   lonestar-radio-detect --baud 1200|9600   packet speed for the current FM radio
+#   lonestar-radio-detect --forget    forget the plugged-in radios and detect from scratch
+#   lonestar-radio-detect --show      print what is saved
+set -uo pipefail
+CONF_DIR="$HOME/.config/lonestar"; STATION="$CONF_DIR/station.conf"; MEM="$CONF_DIR/radios"
+PREFS="$CONF_DIR/radios.conf"; mkdir -p "$MEM"
+ICON=/usr/share/lonestar/branding/lonestar-logo.svg
+FMLIST="${LONESTAR_FMLIST:-/usr/share/lonestar/fm-radios.list}"
+SERIAL_DIR="${LONESTAR_SERIAL_DIR:-/dev/serial/by-id}"; ASOUND="${LONESTAR_ASOUND:-/proc/asound/cards}"
+SYS="${LONESTAR_SYS:-/sys}"
+QUIET="" CHOOSE="" FORGET=""
+z() { [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]] && zenity --window-icon="$ICON" "$@" 2>/dev/null; }
+log() { echo "radio-detect: $*" >&2; }
+RADIO_KEYS="RIG_MODEL RIG_PORT RIG_BAUD RIG_LABEL RIG_USBID RIG_KIND RIG_ID PTT_PORT PTT_LINE AUDIO_DEV PTT KISS_PORT KISS_BAUD PKT_BAUD"
+ACTIVE_RADIO="" DUAL_RADIOS="no"
+# shellcheck disable=SC1090
+[[ -f "$PREFS" ]] && source "$PREFS"
+
+case "${1:-}" in
+  --show)   grep -E '^(RIG_|PTT|AUDIO|KISS_|PKT_|FM_)' "$STATION" 2>/dev/null; exit 0 ;;
+  --quiet)  QUIET=1 ;;
+  --choose) CHOOSE=1 ;;
+  --forget) FORGET=1; QUIET=1 ;;
+  --dual)   v=no; [[ "${2:-}" =~ ^(on|yes|1)$ ]] && v=yes
+            { grep -v '^DUAL_RADIOS=' "$PREFS" 2>/dev/null; echo "DUAL_RADIOS=$v"; } > "$PREFS.tmp" && mv "$PREFS.tmp" "$PREFS"
+            echo "Two radios at once: $v"; exit 0 ;;
+  --baud)   b="${2:-}"; [[ "$b" =~ ^(1200|9600)$ ]] || { echo "usage: --baud 1200|9600"; exit 2; }
+            id="$(grep -E '^RIG_ID=' "$STATION" 2>/dev/null | cut -d= -f2- | tr -d '"')"
+            [[ -n "$id" && -f "$MEM/$id.conf" ]] || { echo "No radio detected yet"; exit 1; }
+            { grep -v '^PKT_BAUD=' "$MEM/$id.conf"; echo "PKT_BAUD=\"$b\""; } > "$MEM/$id.tmp" && mv "$MEM/$id.tmp" "$MEM/$id.conf"
+            QUIET=1 ;;
+esac
+
+# ---------------------------------------------------------------- USB topology
+# A radio's serial port and sound card hang off the same USB device or the same little hub
+# inside the radio/cable. That pairs the right sound card with the right radio when two
+# are plugged in.
+usb_dev_of() {  # sysfs path -> USB device path (e.g. .../usb1/1-2/1-2.1)
+  local p; p="$(readlink -f "$1" 2>/dev/null)" || return 1
+  while [[ -n "$p" && "$p" != / ]]; do
+    [[ "$(basename "$p")" =~ ^[0-9]+-[0-9.]+$ ]] && { echo "$p"; return 0; }
+    p="$(dirname "$p")"
+  done
+  return 1
+}
+tty_usb() { local t; t="$(basename "$(readlink -f "$1" 2>/dev/null)")"; usb_dev_of "$SYS/class/tty/$t/device"; }
+card_usb() { usb_dev_of "$SYS/class/sound/card$1/device"; }
+near() {  # near devA devB -> same device, or same parent hub
+  [[ -n "$1" && -n "$2" ]] || return 1
+  [[ "$1" == "$2" || "$(dirname "$1")" == "$(dirname "$2")" ]]
+}
+safe_key() { tr -c 'A-Za-z0-9._-' '_' <<<"$1" | sed 's/_*$//' | cut -c1-80; }
+
+# ---------------------------------------------------------------- radio sound cards
+# "USB Audio CODEC" (Icom/Yaesu/Kenwood radios, SignaLink), C-Media "USB PnP Sound Device"/
+# "USB Audio Device" (Digirig, CM108 cables), AllInOneCable (AIOC).
+declare -a CARD_NUM CARD_ID CARD_DESC CARD_USB
+while IFS= read -r line; do
+  [[ "$line" =~ ^\ *([0-9]+)\ \[([^]]*)\]:\ *(.*)$ ]] || continue
+  desc="${BASH_REMATCH[3]}"
+  grep -qiE 'CODEC|C-Media|PnP Sound|USB Audio Device|Digirig|AllInOne|All-In-One|AIOC' <<<"${BASH_REMATCH[2]} $desc" || continue   # the AIOC says "All-In-One-Cable" in the description and AllInOneCable as the card name
+  CARD_NUM+=("${BASH_REMATCH[1]}"); CARD_ID+=("$(tr -d ' ' <<<"${BASH_REMATCH[2]}")"); CARD_DESC+=("$desc")
+  CARD_USB+=("$(card_usb "${BASH_REMATCH[1]}")")
+done < "$ASOUND" 2>/dev/null
+
+# ---------------------------------------------------------------- units (one per radio/cable)
+# kind: cat (radio answers CAT), cable (audio + push-to-talk interface: Digirig, AIOC...),
+#       tnc (KISS TNC: NinoTNC, Mobilinkd, Kenwood TH-D74/D75), audio (sound card only).
+declare -A U_KIND U_CAT U_PTT U_LINE U_MODEL U_LABEL U_VENDOR U_USB U_BAUD
+UNITS=()
+add_unit() { [[ -n "${U_KIND[$1]:-}" ]] || UNITS+=("$1"); U_KIND[$1]="$2"; }
+guess_model() {
+  case "${1^^}" in
+    *IC-7300*) echo "3073|Icom IC-7300" ;;
+    *IC-705*)  echo "3085|Icom IC-705" ;;
+    *IC-9700*) echo "3081|Icom IC-9700" ;;
+    *IC-7610*) echo "3078|Icom IC-7610" ;;
+    *IC-7100*) echo "3070|Icom IC-7100" ;;
+  esac
+}
+mapfile -t PORTS < <(ls -1 "$SERIAL_DIR"/* 2>/dev/null)
+for p in "${PORTS[@]}"; do
+  n="$(basename "$p")"
+  case "$n" in *u-blox*|*GPS*|*GNSS*|*Garmin*|*GARMIN*|*Arduino*|*Bluetooth*) continue ;; esac
+  key="$(safe_key "$(sed -E 's/-if[0-9]+(-port[0-9]+)?$//' <<<"$n")")"
+  usb="$(tty_usb "$p")"
+  g="$(guess_model "$n")"
+  if [[ -n "$g" ]]; then
+    add_unit "$key" cat; U_CAT[$key]="$p"; U_MODEL[$key]="${g%%|*}"; U_LABEL[$key]="${g#*|}"
+  else
+    case "$n" in
+      # Yaesu (FT-991A, FT-710, FTDX10, FT-891...) CP2105 dual chip: if00 = CAT, if01 = PTT (RTS)
+      *CP2105*if00*|*Enhanced_Com_Port*|*Enhanced_COM_Port*) add_unit "$key" cat; U_CAT[$key]="$p"; U_VENDOR[$key]=Yaesu ;;
+      *CP2105*if01*|*Standard_Com_Port*|*Standard_COM_Port*) add_unit "$key" cat; U_PTT[$key]="$p"; U_LINE[$key]=RTS; U_VENDOR[$key]=Yaesu ;;
+      *All-In-One*|*AIOC*|*AllInOne*) add_unit "$key" cable; U_PTT[$key]="$p"; U_LINE[$key]=DTR; U_LABEL[$key]="AIOC cable" ;;
+      *[Dd]igirig*) add_unit "$key" cable; U_PTT[$key]="$p"; U_LINE[$key]=RTS; U_LABEL[$key]="Digirig" ;;
+      *MCP2221*|*NinoTNC*|*Nino_TNC*) add_unit "$key" tnc; U_CAT[$key]="$p"; U_BAUD[$key]=57600; U_LABEL[$key]="NinoTNC" ;;
+      *Mobilinkd*) add_unit "$key" tnc; U_CAT[$key]="$p"; U_BAUD[$key]=115200; U_LABEL[$key]="Mobilinkd TNC" ;;
+      *TH-D74*|*TH-D75*|*TH_D74*|*TH_D75*) add_unit "$key" tnc; U_CAT[$key]="$p"; U_BAUD[$key]=9600
+                                 U_LABEL[$key]="Kenwood $(grep -oE 'TH.D7[45]' <<<"$n" | tr _ -)" ;;
+      *Kenwood*|*KENWOOD*|*TS-*) add_unit "$key" cat; U_CAT[$key]="$p"; U_VENDOR[$key]=Kenwood ;;
+      *Elecraft*|*K3*|*KX*) add_unit "$key" cat; U_CAT[$key]="$p"; U_VENDOR[$key]=Elecraft ;;
+      *Xiegu*|*XIEGU*) add_unit "$key" cat; U_CAT[$key]="$p"; U_VENDOR[$key]=Xiegu ;;
+      *Icom*|*ICOM*) add_unit "$key" cat; U_CAT[$key]="$p"; U_VENDOR[$key]=Icom ;;
+      *)  # Plain USB-serial chip. Next to a C-Media sound card it is an interface cable
+          # (Digirig-style: PTT on RTS); on its own it may be a radio's CAT cable - try it.
+          cm=""
+          for i in "${!CARD_NUM[@]}"; do
+            grep -qiE 'C-Media|PnP Sound|USB Audio Device' <<<"${CARD_DESC[$i]}" && near "$usb" "${CARD_USB[$i]}" && cm=1
+          done
+          if [[ -n "$cm" ]]; then add_unit "$key" cable; U_PTT[$key]="$p"; U_LINE[$key]=RTS; U_LABEL[$key]="USB radio interface"
+          else add_unit "$key" cat; U_CAT[$key]="$p"; fi ;;
+    esac
+  fi
+  [[ -z "${U_USB[$key]:-}" && -n "$usb" ]] && U_USB[$key]="$usb"
+done
+
+# Sound card for each unit: by USB topology; without it (no sysfs), the first radio card.
+declare -A U_CARD; declare -A CARD_USED
+for k in "${UNITS[@]}"; do
+  [[ "${U_KIND[$k]}" == tnc ]] && continue
+  for i in "${!CARD_NUM[@]}"; do
+    [[ -z "${CARD_USED[$i]:-}" ]] && near "${U_USB[$k]:-}" "${CARD_USB[$i]}" && { U_CARD[$k]="${CARD_ID[$i]}"; CARD_USED[$i]=1; break; }
+  done
+done
+for k in "${UNITS[@]}"; do
+  [[ "${U_KIND[$k]}" == tnc || -n "${U_CARD[$k]:-}" ]] && continue
+  for i in "${!CARD_NUM[@]}"; do
+    [[ -z "${CARD_USED[$i]:-}" && -z "${CARD_USB[$i]}${U_USB[$k]:-}" ]] && { U_CARD[$k]="${CARD_ID[$i]}"; CARD_USED[$i]=1; break; }
+  done
+done
+# A radio sound card with no serial port of its own: SignaLink, CM108 fob, radio audio only.
+for i in "${!CARD_NUM[@]}"; do
+  [[ -n "${CARD_USED[$i]:-}" ]] && continue
+  # Without topology info, a lone radio card next to a lone radio belongs to that radio.
+  if [[ ${#UNITS[@]} -gt 0 && -z "${CARD_USB[$i]}" ]]; then continue; fi
+  k="audio-$(safe_key "${CARD_ID[$i]}")"; add_unit "$k" audio; U_CARD[$k]="${CARD_ID[$i]}"
+  if grep -qiE 'C-Media|PnP Sound|USB Audio Device' <<<"${CARD_DESC[$i]}"; then U_LINE[$k]=CM108; U_LABEL[$k]="USB sound adapter (CM108)"
+  else U_LABEL[$k]="USB sound interface (SignaLink-style, VOX)"; fi
+done
+
+# ---------------------------------------------------------------- memory
+mem_load() {  # mem_load KEY -> sets the radio variables from memory (empty if new)
+  local v; for v in $RADIO_KEYS RIG_NAME; do printf -v "$v" '%s' ""; done
+  AUDIO_DEV="default"
+  # shellcheck disable=SC1090
+  [[ -f "$MEM/$1.conf" ]] && source "$MEM/$1.conf"
+  return 0
+}
+mem_save() {
+  local v; { for v in $RADIO_KEYS RIG_NAME; do printf '%s="%s"\n' "$v" "${!v}"; done; } > "$MEM/$1.conf"
+}
+if [[ -n "$FORGET" ]]; then
+  for k in "${UNITS[@]}"; do rm -f "$MEM/$k.conf"; done
+  sed -i -E '/^(RIG_|PTT|KISS_|PKT_|FM_)/d' "$STATION" 2>/dev/null
+fi
+
+# ---------------------------------------------------------------- CAT probing
+probe() { timeout 5 rigctl -m "$1" -r "$2" -s "$3" f 2>/dev/null | grep -E '^[0-9]{5,}$' | head -1; }
+probe_bauds() {
+  local b; for b in ${RIG_BAUD:+$RIG_BAUD} 115200 38400 19200 9600 4800; do
+    [[ -n "$(probe "$1" "$2" "$b")" ]] && { echo "$b"; return 0; }
+  done; return 1
+}
+hamlib_pick() {  # hamlib_pick VENDOR PORT -> "num|label"
+  local rows=() num mfg mdl
+  while IFS=$'\t' read -r num mfg mdl; do rows+=("$num" "$mfg $mdl"); done < <(
+    rigctl -l 2>/dev/null | awk 'NR>1 && $1 ~ /^[0-9]+$/ {num=$1; mfg=$2; mdl=$3; for(i=4;i<=NF && $i !~ /^[0-9]/;i++) mdl=mdl" "$i; print num"\t"mfg"\t"mdl}' |
+    { if [[ -n "$1" ]]; then grep -i -P "\t$1\t"; else cat; fi; })
+  z --list --width=460 --height=520 --title="Which radio is this?" \
+    --text="A radio is plugged in on\n<small>$(basename "$2")</small>\n\nPick its model once - LoneStar remembers it.\n(Start typing to search.)" \
+    --column=Hamlib --column=Radio --print-column=ALL --separator='|' "${rows[@]}"
+}
+cable_pick() {  # cable_pick LABEL -> chosen FM list line, or HF / OTHER
+  local rows=() name kind baud note
+  rows+=("HF" "HF radio - computer control (CAT) through this cable" "")
+  while IFS='|' read -r name kind baud note; do
+    [[ -z "$name" || "$name" == \#* ]] && continue
+    rows+=("$name" "$name" "${baud:-1200} baud${note:+ - $note}")
+  done < "$FMLIST"
+  rows+=("OTHER" "Other radio (audio + push-to-talk only)" "1200 baud")
+  z --list --width=600 --height=560 --title="Which radio is on this cable?" \
+    --text="Found a <b>$1</b>.\nWhich radio is it connected to? LoneStar remembers it for this cable.\n(Start typing to search.)" \
+    --column=key --column=Radio --column=Packet --hide-column=1 --print-column=1 "${rows[@]}"
+}
+
+FOUND=""
+resolve() {  # resolve KEY -> fills the radio variables for that unit; sets FOUND if CAT answers
+  local k="$1" kind="${U_KIND[$1]}" sel model label baud
+  FOUND=""
+  mem_load "$k"
+  RIG_ID="$k"; RIG_KIND="${RIG_KIND:-$kind}"
+  [[ "$kind" == audio ]] && RIG_KIND=audio
+  local card="${U_CARD[$k]:-}"
+  if [[ -n "$card" ]]; then AUDIO_DEV="plughw:CARD=$card,DEV=0"; elif [[ "$kind" != tnc ]]; then AUDIO_DEV="default"; fi
+  PTT_PORT="${U_PTT[$k]:-}"; PTT_LINE="${U_LINE[$k]:-}"
+  [[ "$PTT_LINE" == CM108 ]] && PTT_PORT=""
+  local cat="${U_CAT[$k]:-}"
+
+  if [[ "$kind" == tnc ]]; then
+    KISS_PORT="$cat"; KISS_BAUD="${U_BAUD[$k]}"; RIG_LABEL="${RIG_LABEL:-${U_LABEL[$k]}}"; RIG_KIND=tnc
+    RIG_PORT="" RIG_MODEL=""; return 0
+  fi
+  if [[ "$kind" == cable && "${RIG_KIND}" != hf ]]; then
+    if [[ -z "$RIG_NAME" ]]; then
+      sel=""; [[ -z "$QUIET" ]] && sel="$(cable_pick "${U_LABEL[$k]}")"
+      case "$sel" in
+        "") RIG_LABEL="${U_LABEL[$k]}"; RIG_KIND=cable ;;
+        HF) RIG_KIND=hf; RIG_NAME="HF radio" ;;
+        OTHER) RIG_KIND=fm; RIG_NAME="FM radio"; RIG_LABEL="FM radio on ${U_LABEL[$k]}"; PKT_BAUD="${PKT_BAUD:-1200}" ;;
+        *) RIG_KIND=fm; RIG_NAME="$sel"; RIG_LABEL="$sel"
+           PKT_BAUD="${PKT_BAUD:-1200}" ;;
+      esac
+    fi
+    [[ "$RIG_KIND" == fm ]] && { RIG_MODEL="" RIG_PORT="" RIG_BAUD=""; return 0; }
+    [[ "$RIG_KIND" == cable ]] && return 0
+  fi
+  [[ "$kind" == cable ]] && cat="${U_PTT[$k]}"   # HF radio: CAT goes through the cable's serial port too
+  if [[ "$kind" == audio ]]; then RIG_LABEL="${U_LABEL[$k]}"; return 0; fi
+
+  # CAT radio (or HF radio through a cable)
+  [[ -n "$cat" ]] || { RIG_LABEL="${RIG_LABEL:-${U_LABEL[$k]:-USB interface}}"; return 0; }
+  command -v rigctl >/dev/null || return 0
+  if [[ -n "$RIG_MODEL" && "$RIG_PORT" == "$cat" && -n "$(probe "$RIG_MODEL" "$cat" "${RIG_BAUD:-115200}")" ]]; then
+    FOUND=1; RIG_BAUD="${RIG_BAUD:-115200}"; RIG_USBID="$(basename "$cat")"; [[ "$RIG_KIND" == cable ]] && RIG_KIND=hf; return 0
+  fi
+  model="${U_MODEL[$k]:-$RIG_MODEL}"; label="${U_LABEL[$k]:-$RIG_LABEL}"
+  [[ -n "${U_MODEL[$k]:-}" ]] && label="${U_LABEL[$k]}"
+  if [[ -z "$model" && -z "$QUIET" ]]; then
+    sel="$(hamlib_pick "${U_VENDOR[$k]:-}" "$cat")" || sel=""
+    model="${sel%%|*}"; label="${sel#*|}"
+  fi
+  RIG_PORT="$cat"; RIG_USBID="$(basename "$cat")"
+  [[ "$RIG_KIND" == cable || "$RIG_KIND" == cat || -z "$RIG_KIND" ]] && RIG_KIND=hf
+  [[ "$model" == 3081 || "$model" == 3085 ]] && RIG_KIND=allmode
+  if [[ -n "$model" ]]; then
+    RIG_MODEL="$model"; RIG_LABEL="${label:-Hamlib $model}"
+    if baud="$(probe_bauds "$model" "$cat")"; then FOUND=1; RIG_BAUD="$baud"
+    elif [[ -z "$QUIET" ]]; then
+      z --warning --width=420 --text="Found the $RIG_LABEL cable, but the radio didn't answer.\n\nIs the radio <b>switched on</b>? On Icom radios also check: Menu → Set → Connectors → CI-V → <b>CI-V USB Echo Back OFF</b>, USB baud <b>Auto</b>."
+    fi
+  else
+    RIG_LABEL="${RIG_LABEL:-USB interface}"
+  fi
+  return 0
+}
+ptt_for() {  # Direwolf PTT line for the current radio variables
+  if [[ -n "$FOUND" ]]; then echo "PTT RIG 2 localhost:${1:-4532}"
+  elif [[ "$PTT_LINE" == CM108 ]]; then echo "PTT CM108"
+  elif [[ -n "$PTT_PORT" && "$PTT_LINE" == DTR ]]; then echo "PTT $PTT_PORT DTR -RTS"
+  elif [[ -n "$PTT_PORT" ]]; then echo "PTT $PTT_PORT RTS"
+  else echo "#PTT (VOX)"; fi
+}
+is_fm() { [[ "${U_KIND[$1]}" == tnc || "$(grep -E '^RIG_KIND=' "$MEM/$1.conf" 2>/dev/null | cut -d= -f2 | tr -d '"')" =~ ^(fm|tnc)$ ]]; }
+
+# ---------------------------------------------------------------- which radio
+ACTIVE=""
+name_of() { local n; n="$(grep -E '^RIG_LABEL=' "$MEM/$1.conf" 2>/dev/null | cut -d= -f2- | tr -d '"')"; echo "${n:-${U_LABEL[$1]:-New radio}}"; }
+if [[ ${#UNITS[@]} -eq 1 ]]; then ACTIVE="${UNITS[0]}"
+elif [[ ${#UNITS[@]} -gt 1 ]]; then
+  for k in "${UNITS[@]}"; do [[ "$k" == "$ACTIVE_RADIO" ]] && ACTIVE="$k"; done
+  if [[ ( -z "$ACTIVE" || -n "$CHOOSE" ) && -z "$QUIET" ]]; then
+    rows=(); for k in "${UNITS[@]}"; do rows+=("$k" "$(name_of "$k")" "$(basename "${U_CAT[$k]:-${U_PTT[$k]:-${U_CARD[$k]:-}}}")"); done
+    sel="$(z --list --width=620 --height=360 --title="Choose radio" \
+      --text="More than one radio is plugged in. Which one should the Shack use?\n(LoneStar remembers your choice.)" \
+      --column=key --column=Radio --column=Connection --hide-column=1 --print-column=1 "${rows[@]}")" || sel=""
+    [[ -n "$sel" ]] && ACTIVE="$sel"
+  fi
+  # Quiet with no saved choice: a CAT radio first, else the first one found.
+  if [[ -z "$ACTIVE" ]]; then for k in "${UNITS[@]}"; do [[ "${U_KIND[$k]}" == cat ]] && { ACTIVE="$k"; break; }; done; fi
+  [[ -z "$ACTIVE" ]] && ACTIVE="${UNITS[0]}"
+elif [[ -n "$CHOOSE" ]]; then
+  z --info --width=380 --text="No radio is plugged in right now. Plug one in and try again."
+fi
+
+# ---------------------------------------------------------------- resolve + save
+save_station() {  # rewrite only the radio keys, keep everything else
+  local tmp v; tmp="$(mktemp)"
+  grep -vE "^($(tr ' ' '|' <<<"$RADIO_KEYS")|FM_[A-Z_]+)=" "$STATION" 2>/dev/null > "$tmp"
+  for v in $RADIO_KEYS; do printf '%s="%s"\n' "$v" "${!v}" >> "$tmp"; done
+  [[ -n "${FM_LINES:-}" ]] && printf '%s' "$FM_LINES" >> "$tmp"
+  mv "$tmp" "$STATION"
+}
+for v in $RADIO_KEYS; do printf -v "$v" '%s' ""; done; AUDIO_DEV=default; FM_LINES=""; STATUS_FOUND=""
+PTT="$(ptt_for)"
+if [[ -n "$ACTIVE" ]]; then
+  resolve "$ACTIVE"; PTT="$(ptt_for 4532)"; mem_save "$ACTIVE"; STATUS_FOUND="$FOUND"
+  { grep -v '^ACTIVE_RADIO=' "$PREFS" 2>/dev/null; echo "ACTIVE_RADIO=$ACTIVE"; } > "$PREFS.tmp" && mv "$PREFS.tmp" "$PREFS"
+  # Two radios at once (optional): HF apps use the active radio, FM apps (Direwolf, VARA FM,
+  # TNC) use the FM radio. Its CAT, if any, goes on rigctld port 4533.
+  if [[ "$DUAL_RADIOS" == yes && ${#UNITS[@]} -gt 1 ]] && ! is_fm "$ACTIVE"; then
+    for k in "${UNITS[@]}"; do
+      [[ "$k" == "$ACTIVE" ]] && continue
+      [[ "${U_KIND[$k]}" == cat ]] && continue
+      declare -A SAVE=(); for v in $RADIO_KEYS; do SAVE[$v]="${!v}"; done
+      resolve "$k"; fptt="$(ptt_for 4533)"; mem_save "$k"
+      if [[ "$RIG_KIND" =~ ^(fm|tnc|cable|audio)$ ]]; then
+        FM_LINES="FM_LABEL=\"$RIG_LABEL\"
+FM_RIG_ID=\"$k\"
+FM_AUDIO_DEV=\"$AUDIO_DEV\"
+FM_PTT=\"$fptt\"
+FM_PTT_PORT=\"$PTT_PORT\"
+FM_PTT_LINE=\"$PTT_LINE\"
+FM_KISS_PORT=\"$KISS_PORT\"
+FM_KISS_BAUD=\"$KISS_BAUD\"
+FM_PKT_BAUD=\"$PKT_BAUD\"
+"
+      fi
+      for v in $RADIO_KEYS; do printf -v "$v" '%s' "${SAVE[$v]}"; done
+      break
+    done
+  fi
+fi
+FOUND="$STATUS_FOUND"
+save_station
+command -v lonestar-firstrun >/dev/null && lonestar-firstrun --direwolf-only
+
+if [[ -n "$FOUND" ]]; then
+  log "$RIG_LABEL on $RIG_PORT @ $RIG_BAUD baud, audio $AUDIO_DEV, $PTT"
+  echo "OK|$RIG_LABEL|$RIG_BAUD|$AUDIO_DEV"
+elif [[ "$RIG_KIND" == fm ]]; then
+  log "FM radio $RIG_LABEL (audio $AUDIO_DEV, $PTT)"; echo "FM|$RIG_LABEL|${PKT_BAUD:-1200}|$AUDIO_DEV"
+elif [[ "$RIG_KIND" == tnc ]]; then
+  log "KISS TNC $RIG_LABEL on $KISS_PORT"; echo "TNC|$RIG_LABEL|$KISS_BAUD|"
+elif [[ -n "$ACTIVE" ]]; then
+  log "interface found but no CAT answer (audio $AUDIO_DEV, $PTT)"
+  echo "NOCAT|${RIG_LABEL:-USB interface}||$AUDIO_DEV"
+else
+  log "no radio cable found"
+  echo "NONE|||$AUDIO_DEV"
+fi

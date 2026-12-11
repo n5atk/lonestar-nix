@@ -1,0 +1,21 @@
+[Desktop Entry]
+Type=Application
+Name=LoneStar Panel On/Off
+Comment=Show or hide the LoneStar clock/status panel (drag its title bar to move it)
+Exec=lonestar-conky --toggle
+Icon=preferences-desktop
+Terminal=false
+Categories=HamRadio;Utility;
+Actions=window;pin;reset;
+
+[Desktop Action window]
+Name=Movable window (title bar)
+Exec=lonestar-conky --window
+
+[Desktop Action pin]
+Name=Pin to desktop (no title bar)
+Exec=lonestar-conky --pin
+
+[Desktop Action reset]
+Name=Move back to top-right corner
+Exec=lonestar-conky --reset

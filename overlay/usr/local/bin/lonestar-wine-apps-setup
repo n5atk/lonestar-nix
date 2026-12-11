@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# lonestar-wine-apps-setup - add VarAC, VARA Terminal and/or RMS Relay to the VARA Wine setup.
+#   VarAC          keyboard chat over VARA HF (4Z1AC)        download: varac-hamradio.com
+#   VARA Terminal  keyboard chat over VARA (EA5HVK)          download: rosmodem.wordpress.com
+#   RMS Relay      Winlink radio-only hub (Winlink sysops)   downloaded automatically from winlink.org
+# None of these may be shipped inside LoneStar *Nix; this tool installs the files you choose.
+set -uo pipefail
+export WINEPREFIX="$HOME/.wine-vara" WINEARCH=win32 WINEDEBUG=-all
+ICON=/usr/share/lonestar/branding/lonestar-logo.svg
+SYSOP_DL="https://downloads.winlink.org/Sysop%20Programs"
+z() { zenity --window-icon="$ICON" "$@" 2>/dev/null; }
+log="$HOME/.local/state/lonestar/logs/wine-apps-setup.log"; mkdir -p "$(dirname "$log")"; : > "$log"
+
+command -v wine >/dev/null && command -v winetricks >/dev/null \
+  || { z --error --text="Wine and winetricks are needed but not installed."; exit 1; }
+if [[ ! -f "$WINEPREFIX/drive_c/VARA/VARA.exe" && ! -f "$WINEPREFIX/drive_c/VARA FM/VARAFM.exe" ]]; then
+  z --question --width=440 --text="These programs all need the VARA modem, which isn't installed yet.\n\nInstall VARA first?" --ok-label="Install VARA" && lonestar-vara-setup
+  [[ -f "$WINEPREFIX/drive_c/VARA/VARA.exe" || -f "$WINEPREFIX/drive_c/VARA FM/VARAFM.exe" ]] || exit 0
+fi
+
+picks="$(z --list --checklist --width=560 --height=300 --title="VARA programs" \
+  --text="Which programs do you want to add?\n\nOnly <b>one</b> of them can use VARA at a time - LoneStar Shack takes care of that." \
+  --column=Add --column=id --column=Program --hide-column=2 --print-column=2 --separator=' ' \
+  FALSE varac    "VarAC - keyboard chat, calling CQ, bulletins (download it from varac-hamradio.com first)" \
+  FALSE varaterm "VARA Terminal - simple keyboard chat (download it from rosmodem.wordpress.com first)" \
+  FALSE rmsrelay "RMS Relay - Winlink hub for radio-only networks (experimental, downloads itself)")" || exit 0
+[[ -n "$picks" ]] || exit 0
+
+work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
+installers=(); ids=()
+
+pick_file() {   # pick_file <title> <filter-name> -> adds to installers[]
+  local f
+  f="$(z --file-selection --title="$1" --file-filter="$2 | *.zip *.exe *.ZIP *.EXE")" || return 1
+  installers+=("$f"); ids+=("$cur")
+}
+
+for p in $picks; do
+  cur="$p"
+  case "$p" in
+    varac)
+      z --info --width=460 --title="VarAC" --text="Pick the <b>VarAC installer</b> you downloaded from <b>varac-hamradio.com</b> (a .zip or .exe, usually in Downloads)." &&
+        pick_file "Select the VarAC installer" "VarAC installer" ;;
+    varaterm)
+      z --info --width=460 --title="VARA Terminal" --text="Pick the <b>VARA Terminal</b> setup file you downloaded from <b>rosmodem.wordpress.com</b> (a .zip or .exe)." &&
+        pick_file "Select the VARA Terminal setup file" "VARA Terminal setup" ;;
+    rmsrelay)
+      latest="$(curl -fsSL "$SYSOP_DL/" 2>>"$log" | grep -oE 'RMS_Relay_install_[0-9]+(-[0-9]+)+\.(zip|exe)' | sort -uV | tail -1)"
+      if [[ -n "$latest" ]] && curl -fL --retry 3 -o "$work/$latest" "$SYSOP_DL/$latest" >>"$log" 2>&1; then
+        installers+=("$work/$latest"); ids+=("rmsrelay")
+      else
+        z --warning --width=460 --text="Couldn't download RMS Relay automatically.\n\nDownload it from <b>downloads.winlink.org</b> (Sysop Programs) and pick the file next."
+        pick_file "Select the RMS Relay installer" "RMS Relay installer"
+      fi ;;
+  esac
+done
+[[ ${#installers[@]} -gt 0 ]] || exit 0
+
+need_net=""
+[[ " $picks " =~ \ (varac|rmsrelay)\  ]] && need_net=1
+
+(
+echo "5"; echo "# Preparing the VARA Wine setup..."
+[[ -d "$WINEPREFIX" ]] || wineboot -i >>"$log" 2>&1
+if [[ -n "$need_net" ]] && ! grep -qx dotnet48 "$WINEPREFIX/winetricks.log" 2>/dev/null; then
+  echo "15"; echo "# Installing Microsoft .NET 4.8 - the slow part (10-20 min)..."
+  winetricks -q dotnet48 >>"$log" 2>&1
+fi
+echo "55"; echo "# Installing C++ runtimes..."
+grep -qx vcrun2015 "$WINEPREFIX/winetricks.log" 2>/dev/null || winetricks -q vcrun2015 >>"$log" 2>&1
+grep -qx vb6run "$WINEPREFIX/winetricks.log" 2>/dev/null || winetricks -q vb6run >>"$log" 2>&1
+n=0
+for f in "${installers[@]}"; do
+  id="${ids[$n]}"; n=$((n+1)); d="$work/i$n"; mkdir -p "$d"
+  case "$id" in varac) dname="VarAC" ;; varaterm) dname="VARA Terminal" ;; *) dname="RMS Relay" ;; esac
+  echo "$((55 + n*10))"; echo "# Adding $dname..."
+  case "${f,,}" in
+    *.zip) unzip -oq "$f" -d "$d" >>"$log" 2>&1 ;;
+    *)
+      # A program with no installer (VarAC is one) needs its whole folder, not just the .exe.
+      fdir="$(dirname "$f")"
+      if [[ "${f,,}" != *setup*.exe && "${f,,}" != *install*.exe && "$fdir" != "$HOME" && "$fdir" != "$HOME/Downloads" && "$fdir" != "$HOME/Desktop" ]]; then
+        cp -r "$fdir/." "$d/"
+      else
+        cp "$f" "$d/"
+      fi ;;
+  esac
+  inst="$(find "$d" \( -iname '*setup*.exe' -o -iname '*install*.exe' \) | head -1)"
+  if [[ -n "$inst" ]]; then
+    echo "# Running $(basename "$inst") - follow its window, keep the default folder..."
+    cp "$inst" "$work/setup$n.exe" && (cd "$(dirname "$inst")" && wine "$work/setup$n.exe" >>"$log" 2>&1) \
+      || echo "WARNING: the installer for $dname returned an error" >>"$log"
+  else
+    # No installer: copy the program's folder to C:\<name> and run it from there.
+    src="$d"; [[ "$(find "$d" -mindepth 1 -maxdepth 1 | wc -l)" == 1 && -d "$(find "$d" -mindepth 1 -maxdepth 1)" ]] && src="$(find "$d" -mindepth 1 -maxdepth 1)"
+    dest="$WINEPREFIX/drive_c/$dname"
+    mkdir -p "$dest" && cp -r "$src/." "$dest/" && echo "Copied $dname to $dest" >>"$log"
+  fi
+done
+lonestar-wine-comports >>"$log" 2>&1
+echo "100"; echo "# Done"
+) | z --progress --title="VARA programs" --width=480 --auto-close --percentage=0
+
+found() { [[ -n "$(find "$WINEPREFIX/drive_c" -maxdepth 4 -iname "$1" -print -quit 2>/dev/null)" ]]; }
+msg=""; missing=""
+for p in $picks; do
+  case "$p" in
+    varac)    pat='VarAC.exe';          nm="VarAC" ;;
+    varaterm) pat='VARA*Terminal*.exe'; nm="VARA Terminal" ;;
+    rmsrelay) pat='RMS Relay.exe';      nm="RMS Relay" ;;
+  esac
+  if found "$pat"; then msg+="✓ $nm\n"; else missing+="✗ $nm - not installed\n"; fi
+done
+[[ -n "$msg" ]] || { z --error --width=440 --text="Nothing was installed.\n\n${missing}The log is in:\n$log"; exit 1; }
+[[ -z "$missing" ]] || msg+="\n$missing(see $log)\n"
+z --info --width=500 --title="VARA programs installed" --text="$msg\nStart them from <b>LoneStar Shack</b> (profiles <i>VarAC chat</i>, <i>VARA Terminal</i>, <i>RMS Relay</i>).\n\nIn each program:\n• VARA modem: host <b>127.0.0.1</b>, port <b>8300</b>\n• Turn off <i>start VARA automatically</i> - the Shack starts VARA for you\n• Radio / CAT: <b>COM1</b>, PTT: CAT or <b>COM2</b> RTS (Digirig, Yaesu Standard port)\n\nVarAC also works with the free <b>Data2G</b> modem (same port 8300) - pick Data2G in the Shack instead of VARA HF.\n\nRMS Relay is for Winlink network sysops; it's marked experimental under Wine."

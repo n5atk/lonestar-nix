@@ -1,0 +1,174 @@
+==============================================================================
+  LoneStar *Nix @VERSION@  -  PROGRAMS GUIDE
+  Daily-driver Linux with ham radio and emergency communications built in
+==============================================================================
+
+This file lists the ham radio programs on this computer, and which ones were
+written for LoneStar *Nix itself.  Open any program from the menu (Menu >
+LoneStar or Menu > Ham Radio), or start your whole station at once with
+LoneStar Shack (the icon on the desktop).
+
+If you cannot find a program, press the Menu key and type its name.
+
+
+PART 1.  MADE FROM SCRATCH FOR LONESTAR *NIX
+------------------------------------------------------------------------------
+These were written for LoneStar and are not copies of other programs.
+
+ LoneStar Shack
+     One window that starts your radio station.  Pick a ready-made profile
+     (Winlink over VARA, FT8, packet, CW, and more) or choose your own
+     programs.  It finds your radio, starts radio control, and stops
+     everything cleanly when you are done.  "Stop LoneStar Shack" closes it all.
+
+ LoneStar Log
+     A light logbook.  Reads the frequency and mode from your radio, logs
+     FT8/FT4 contacts from WSJT-X by itself, uploads to QRZ.com and LoTW,
+     imports and exports ADIF, and shows each contact on a globe with the
+     path, distance and beam heading.  Works without internet.
+     Your log is saved on this computer:  ~/.local/share/lonestar-log/
+
+ LoneStar CW
+     Reads Morse code (CW) as text and lets you reply by typing - made for
+     people who do not know the code.  Works with Yaesu, Icom and Kenwood
+     radios.  Sends by the radio's keyer, by a DTR/RTS line, by a sound-card
+     tone, or in practice mode (nothing transmitted).  Transmit stays off
+     until you press "Arm transmit".  Has quick-text buttons, a Morse help
+     sheet and word suggestions.
+
+ Station Setup
+     Asks for your callsign, grid square and radio, and sets up the
+     computer to match.  Run it again any time from the menu.
+
+ Radio detect
+     Finds your radio, its control port, speed, sound card and PTT method
+     every time the Shack starts, and remembers each radio it has seen
+     (HF rigs, FM mobiles and handhelds, TNCs).  "Choose radio" in the Shack
+     picks between them.
+
+ PACTOR modem setup
+     Asks which PACTOR modem you have (SCS P4dragon / PTC, Kantronics,
+     Timewave/AEA, MFJ-1278B) and sets up Winlink Express and Pat for it.
+
+ Band conditions
+     Shows solar data and HF band conditions (from hamqsl.com) in a window.
+
+ Grid locator
+     Converts between latitude/longitude and Maidenhead grid squares.
+
+ LoneStar Panel
+     The status panel on your desktop: UTC clock, callsign, grid square,
+     system status and what the Shack is running.
+
+ LoneStar branding and boot screen
+     Artwork, boot splash, wallpaper and installer slideshow. Sixteen extra
+     wallpapers (Texas dusk, HF waterfall, aurora, Smith chart and more) are in
+     Menu > Preferences > Backgrounds > LoneStar.
+
+
+PART 2.  HELPER TOOLS WRITTEN FOR LONESTAR
+------------------------------------------------------------------------------
+These join other programs together or install them for you.
+
+ Winlink Express setup .......... installs Winlink Express into Wine
+ VARA setup ..................... installs VARA HF and VARA FM into Wine
+ Wine apps setup ................ installs VarAC, VARA Terminal, RMS Relay
+                                  and other Windows ham programs
+ Wine COM ports ................. makes your radio and modem ports appear as
+                                  COM1, COM2, COM3 ... for Windows programs
+ AX.25 helper ................... connects Direwolf or a radio's own TNC to
+                                  Linux packet tools
+ VOACAP launcher ................ prepares VOACAP's data folder on first run
+ Offline pack ................... downloads reference data for grid-down use
+ Offline maps ................... maps for Garmin GPS units and QMapShack
+ Organic Maps launcher .......... starts the offline maps app
+ Install-USB cleanup ............ stops Update Manager asking for the
+                                  installer USB (removes the "cdrom" source)
+   lonestar-rebrand ........... shows "LoneStar *Nix" instead of "Linux Mint" in
+                                System Info, menus and login text; run it with
+                                sudo (add --check to only list what is left)
+
+Tools used when building or updating (they run on a Linux computer, not from
+the desktop):
+   lonestar-patch.sh .......... update an installed LoneStar from a newer kit
+                                (with backups and rollback)
+   lonestar-make-stick.sh ..... make a persistent LoneStar USB stick
+   lonestar-setup.sh .......... the build script used inside Cubic
+
+
+PART 3.  HAM RADIO PROGRAMS INCLUDED (made by others)
+------------------------------------------------------------------------------
+Digital modes and radio control
+ WSJT-X ............ FT8, FT4, WSPR and other weak-signal modes
+ JS8Call ........... keyboard messaging and relay built on FT8
+ fldigi ............ PSK31, RTTY, Olivia, MT63 and more
+ flrig ............. radio control window
+ flmsg ............. ICS-213 and ARRL radiogram forms
+ flamp ............. broadcast files over fldigi
+ Hamlib (rigctl, rigctld) ... talks to almost every radio; shared by all apps
+
+Winlink, packet and data
+ Pat ............... Winlink email client (opens in your browser)
+ Direwolf .......... software packet modem / TNC (also APRS)
+ AX.25 tools ....... Linux packet radio tools; LinPac packet terminal
+ Xastir ............ APRS map
+ YAAC .............. APRS client (Java)
+ QtSoundModem ...... packet sound modem (VHF 1200 baud, HF 300 baud)
+ QtTermTCP ......... packet terminal (BBS, nodes)
+ LinBPQ ............ packet node, mailbox (BBS) and Winlink gateway
+ Mercury ........... open-source HF modem, VARA-compatible
+ ARDOP (ardopcf) ... open-source HF modem for Winlink
+ Data2G ............ open-source HF data modem
+ Ragtime ........... chat, files and voice messages over Data2G
+ Reticulum MeshChat  encrypted mesh messages, voice and files
+ Wine .............. runs Windows ham programs (VARA, Winlink Express)
+
+Logging
+ QLog, CQRLOG, KLog, Xlog ... full logbooks
+ TLF ............... contest logger (terminal)
+ TQSL .............. signs and uploads logs to LoTW
+
+Propagation and maps
+ VOACAP + pythonprop ... HF propagation predictions
+ Gpredict .......... satellite tracking
+ QMapShack, Organic Maps, Kiwix, GNOME Maps, FoxtrotGPS
+                      offline maps and offline reference libraries
+ gpsd .............. GPS support
+
+Software-defined radio
+ GQRX, CubicSDR, SDR++ ... SDR receivers
+ rtl-sdr tools ..... RTL-SDR dongle support
+ multimon-ng ....... decodes pager, DTMF and similar signals
+
+Programming radios
+ CHIRP ............. load channels into handhelds and mobiles
+
+
+PART 4.  PROGRAMS YOU ADD YOURSELF (not included, licensing)
+------------------------------------------------------------------------------
+Download these from their authors, then run the setup tool named below.
+ VARA HF and VARA FM (EA5HVK) ... Menu > Install VARA HF / FM
+ Winlink Express ................. Menu > Install Winlink Express
+ VarAC, VARA Terminal, RMS Relay . Menu > Install VarAC / ...
+(VARA is shareware; the free version works with a speed limit.)
+
+
+PART 5.  EVERYDAY PROGRAMS
+------------------------------------------------------------------------------
+This is a normal Linux Mint desktop: Firefox, file manager, Update Manager,
+VLC, KeePassXC, GIMP, GParted, Remmina and more.  Update Manager keeps the
+whole system up to date.
+
+
+GETTING HELP
+------------------------------------------------------------------------------
+ - Quick reference for emergency communications: Menu >
+   E-Comm Quick Reference (printable).
+ - Tools write notes to ~/.local/state/lonestar/logs/ if something fails.
+ - The README.md and BUILD-GUIDE.md that came with the kit explain everything
+   in more detail.
+
+73!
+
+Licenses: /usr/share/doc/lonestar-nix/ has the LoneStar *Nix license, the list of
+third-party programs with their licenses, and how to get the source code.

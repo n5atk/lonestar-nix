@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=PACTOR modem setup
+GenericName=SCS P4dragon / PTC, Kantronics, Timewave
+Comment=Tell LoneStar which PACTOR modem you have and which port it uses
+Exec=lonestar-pactor-setup
+Icon=/usr/share/lonestar/branding/lonestar-logo.svg
+Terminal=false
+Categories=HamRadio;Network;
+Keywords=pactor;scs;p4dragon;ptc;dragon;kantronics;kam;winlink;

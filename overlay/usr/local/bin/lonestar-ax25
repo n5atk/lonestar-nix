@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# lonestar-ax25 up|tnc|down|status - attach Direwolf's KISS pty (up) or the radio's own /
+# a USB KISS TNC (tnc, from KISS_PORT in station.conf) as AX.25 port "radio".
+# Runs as root via sudo (rule in /etc/sudoers.d/lonestar-ax25, group dialout).
+set -euo pipefail
+PORT=radio
+[[ $EUID -eq 0 ]] || exec sudo "$0" "$@"
+case "${1:-}" in
+  up)
+    who="${SUDO_USER:-root}"
+    conf="$(getent passwd "$who" | cut -d: -f6)/.config/lonestar/station.conf"
+    call="$(grep -E '^CALLSIGN=' "$conf" 2>/dev/null | cut -d= -f2 | tr -d '"'"'"' ' | tr a-z A-Z)"
+    [[ "$call" =~ ^[A-Z0-9]{3,7}$ ]] || { echo "No valid CALLSIGN in $conf"; exit 1; }
+    mkdir -p /etc/ax25
+    grep -v "^$PORT " /etc/ax25/axports 2>/dev/null > /etc/ax25/axports.new || true
+    echo "$PORT $call-10 1200 255 2 LoneStar Direwolf" >> /etc/ax25/axports.new
+    mv /etc/ax25/axports.new /etc/ax25/axports
+    pty="$(readlink -f /tmp/kisstnc)"
+    [[ -c "$pty" ]] || { echo "Direwolf KISS pty /tmp/kisstnc not found"; exit 1; }
+    pkill -x kissattach 2>/dev/null || true
+    kissattach "$pty" "$PORT" && kissparms -c 1 -p "$PORT" && echo "AX.25 port $PORT up as $call-10"
+    ;;
+  tnc)
+    who="${SUDO_USER:-root}"
+    conf="$(getent passwd "$who" | cut -d: -f6)/.config/lonestar/station.conf"
+    get() { { grep -E "^$1=" "$conf" 2>/dev/null || true; } | tail -1 | cut -d= -f2- | tr -d '"'"'"; }
+    call="$(get CALLSIGN | tr -d ' ' | tr a-z A-Z)"
+    [[ "$call" =~ ^[A-Z0-9]{3,7}$ ]] || { echo "No valid CALLSIGN in $conf"; exit 1; }
+    dev="$(get FM_KISS_PORT)"; baud="$(get FM_KISS_BAUD)"
+    [[ -n "$dev" ]] || { dev="$(get KISS_PORT)"; baud="$(get KISS_BAUD)"; }
+    # Only serial devices, never an arbitrary file (this runs as root).
+    case "$dev" in /dev/serial/by-id/*|/dev/ttyUSB[0-9]*|/dev/ttyACM[0-9]*|/dev/rfcomm[0-9]*) ;; *) echo "No TNC port in $conf"; exit 1 ;; esac
+    [[ -c "$(readlink -f "$dev")" ]] || { echo "TNC $dev not plugged in"; exit 1; }
+    [[ "$baud" =~ ^[0-9]+$ ]] || baud=9600
+    mkdir -p /etc/ax25
+    grep -v "^$PORT " /etc/ax25/axports 2>/dev/null > /etc/ax25/axports.new || true
+    echo "$PORT $call-10 $baud 255 2 LoneStar TNC" >> /etc/ax25/axports.new
+    mv /etc/ax25/axports.new /etc/ax25/axports
+    pkill -x kissattach 2>/dev/null || true
+    kissattach -s "$baud" "$(readlink -f "$dev")" "$PORT" && kissparms -c 1 -p "$PORT" && echo "AX.25 port $PORT up on $dev ($baud) as $call-10"
+    ;;
+  down) pkill -x kissattach 2>/dev/null && echo "AX.25 down" || echo "AX.25 was not up" ;;
+  status) ip -br link show type ax25 2>/dev/null || true ;;
+  *) echo "usage: lonestar-ax25 up|tnc|down|status"; exit 2 ;;
+esac

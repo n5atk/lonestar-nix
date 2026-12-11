@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Winlink Server (P2P)
+GenericName=Receive Winlink mail by radio
+Comment=Let other stations send you Winlink mail over the air (VARA, Data2G, ARDOP or packet). Starts through LoneStar Shack
+Exec=lonestar-shack
+Icon=/usr/share/lonestar/branding/lonestar-logo.svg
+Terminal=false
+Categories=HamRadio;Network;
+Keywords=winlink;p2p;server;pat;listen;ecomm;

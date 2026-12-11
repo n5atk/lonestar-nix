@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# lonestar-wine-comports - give Wine apps (VARA, Winlink Express) fixed COM ports.
+#
+#   COM1 = the radio's CAT port      (auto-detected by lonestar-radio-detect)
+#   COM2 = the PTT port (RTS)        (Yaesu "Standard" port, Digirig, AIOC), if there is one
+#   COM3 = the PACTOR modem          (only if set up with lonestar-pactor-setup)
+#   COM4 = the FM radio's PTT port   (only with "HF and FM radio at the same time" on)
+#
+# Uses Wine's registry key HKLM\Software\Wine\Ports - the supported way. (Plain
+# dosdevices symlinks get replaced by Wine at start-up, which is what caused
+# "COM port in use" errors in earlier LoneStar versions.)
+set -uo pipefail
+export WINEPREFIX="${WINEPREFIX:-$HOME/.wine-vara}" WINEDEBUG=-all
+[[ -d "$WINEPREFIX" ]] || exit 0
+STATION="$HOME/.config/lonestar/station.conf"
+RIG_PORT="" PTT_PORT="" RIG_LABEL="" FM_PTT_PORT="" PACTOR_PORT=""
+# shellcheck disable=SC1090
+[[ -f "$STATION" ]] && source "$STATION"
+
+# Clean up symlinks left by older LoneStar versions.
+for n in 1 2 3 4; do
+  l="$WINEPREFIX/dosdevices/com$n"
+  [[ -L "$l" && "$(readlink "$l")" == /dev/tty* ]] && rm -f "$l"
+done
+
+# Stop Wine in this prefix so the new mapping applies (no-op if not running).
+wineserver -k 2>/dev/null; sleep 0.5
+
+map() {  # map COMn device
+  local dev; dev="$(readlink -f "$2" 2>/dev/null)"
+  if [[ -n "$2" && -e "$dev" ]]; then
+    wine reg add 'HKLM\Software\Wine\Ports' /v "$1" /t REG_SZ /d "$dev" /f >/dev/null 2>&1
+    echo "$1 -> $dev"
+  else
+    wine reg delete 'HKLM\Software\Wine\Ports' /v "$1" /f >/dev/null 2>&1
+  fi
+}
+map COM1 "$RIG_PORT"
+if [[ -n "$PTT_PORT" && "$(readlink -f "$PTT_PORT")" != "$(readlink -f "$RIG_PORT" 2>/dev/null)" ]]; then
+  map COM2 "$PTT_PORT"
+else
+  map COM2 ""
+fi
+
+map COM3 "$PACTOR_PORT"
+map COM4 "$FM_PTT_PORT"
+
+# Is anything else holding the radio port? Say who, instead of a vague "in use".
+for p in "$RIG_PORT" "$PTT_PORT" "$PACTOR_PORT" "$FM_PTT_PORT"; do
+  [[ -n "$p" && -e "$p" ]] || continue
+  holder="$(fuser "$(readlink -f "$p")" 2>/dev/null | tr -s ' ' '\n' | grep -E '^[0-9]+$' | head -1)"
+  [[ -n "$holder" ]] && echo "BUSY $(readlink -f "$p") held by $(ps -o comm= -p "$holder") (pid $holder)"
+done
+exit 0

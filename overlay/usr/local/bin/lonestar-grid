@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""lonestar-grid - Maidenhead grid locator tool.
+
+  lonestar-grid 30.2672 -97.7431     lat/lon  -> grid (EM10dg)
+  lonestar-grid EM10dg               grid     -> center lat/lon
+  lonestar-grid EM10dg FN31pr        distance + bearing between two grids
+  lonestar-grid --gps                read position from gpsd
+  lonestar-grid --gui                desktop dialog
+"""
+import math, re, subprocess, sys, json
+
+GRID_RE = re.compile(r'^[A-Ra-r]{2}([0-9]{2}([A-Xa-x]{2}([0-9]{2})?)?)?$')
+
+def to_grid(lat, lon, precision=6):
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        raise ValueError("latitude must be -90..90 and longitude -180..180")
+    lon = min(lon + 180.0, 359.999999)
+    lat = min(lat + 90.0, 179.999999)
+    g = chr(65 + int(lon // 20)) + chr(65 + int(lat // 10))
+    lon %= 20; lat %= 10
+    g += str(int(lon // 2)) + str(int(lat // 1))
+    if precision >= 6:
+        lon %= 2; lat %= 1
+        g += chr(97 + int(lon * 12)) + chr(97 + int(lat * 24))
+    if precision >= 8:
+        lon = (lon * 12) % 1; lat = (lat * 24) % 1
+        g += str(int(lon * 10)) + str(int(lat * 10))
+    return g
+
+def from_grid(grid):
+    """Return the center (lat, lon) of a 2/4/6/8-character grid."""
+    if not GRID_RE.match(grid):
+        raise ValueError(f"'{grid}' is not a valid Maidenhead locator")
+    g = grid.upper()
+    lon = (ord(g[0]) - 65) * 20 - 180
+    lat = (ord(g[1]) - 65) * 10 - 90
+    w, h = 20.0, 10.0
+    if len(g) >= 4:
+        lon += int(g[2]) * 2; lat += int(g[3]); w, h = 2.0, 1.0
+    if len(g) >= 6:
+        w, h = 1 / 12, 1 / 24          # subsquare: 5' longitude x 2.5' latitude
+        lon += (ord(g[4]) - 65) * w
+        lat += (ord(g[5]) - 65) * h
+    if len(g) >= 8:
+        lon += int(g[6]) * (w / 10); lat += int(g[7]) * (h / 10)
+        w, h = w / 10, h / 10
+    return lat + h / 2, lon + w / 2
+
+def distance_bearing(a, b):
+    (la1, lo1), (la2, lo2) = [tuple(map(math.radians, p)) for p in (a, b)]
+    d = 2 * math.asin(math.sqrt(math.sin((la2 - la1) / 2) ** 2 +
+                                math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2))
+    km = 6371.0 * d
+    y = math.sin(lo2 - lo1) * math.cos(la2)
+    x = math.cos(la1) * math.sin(la2) - math.sin(la1) * math.cos(la2) * math.cos(lo2 - lo1)
+    brg = (math.degrees(math.atan2(y, x)) + 360) % 360
+    return km, brg
+
+def gps_fix(timeout=15):
+    try:
+        out = subprocess.run(["gpspipe", "-w", "-n", "20"], capture_output=True,
+                             text=True, timeout=timeout).stdout
+    except (FileNotFoundError, subprocess.TimeoutExpired):
+        return None
+    for line in out.splitlines():
+        try:
+            m = json.loads(line)
+        except ValueError:
+            continue
+        if m.get("class") == "TPV" and m.get("mode", 0) >= 2 and "lat" in m:
+            return m["lat"], m["lon"]
+    return None
+
+def describe(args):
+    if len(args) == 2 and all(GRID_RE.match(a) for a in args):
+        km, brg = distance_bearing(from_grid(args[0]), from_grid(args[1]))
+        return (f"{args[0].upper()} -> {args[1].upper()}: {km:,.0f} km / {km*0.621371:,.0f} mi, "
+                f"bearing {brg:.0f} deg")
+    if len(args) == 2:
+        lat, lon = float(args[0]), float(args[1])
+        return f"{lat:.4f}, {lon:.4f}  ->  {to_grid(lat, lon)}"
+    if len(args) == 1:
+        lat, lon = from_grid(args[0])
+        return f"{args[0][:2].upper()}{args[0][2:4]}{args[0][4:6].lower()}{args[0][6:]}  center  {lat:.4f}, {lon:.4f}"
+    raise ValueError(__doc__)
+
+def gui():
+    def z(*a):
+        r = subprocess.run(["zenity", *a], capture_output=True, text=True)
+        return r.returncode, r.stdout.strip()
+    rc, val = z("--entry", "--title=LoneStar Grid", "--width=420",
+                "--text=Enter lat lon (e.g. 30.27 -97.74), one grid, or two grids.\nLeave blank to use GPS.")
+    if rc != 0:
+        return
+    try:
+        if not val:
+            fix = gps_fix()
+            if not fix:
+                z("--error", "--text=No GPS fix (is gpsd running with a receiver attached?)"); return
+            val = f"{fix[0]} {fix[1]}"
+        msg = describe(val.replace(",", " ").split())
+        z("--info", "--title=LoneStar Grid", f"--text={msg}")
+    except ValueError as e:
+        z("--error", f"--text={e}")
+
+if __name__ == "__main__":
+    a = sys.argv[1:]
+    try:
+        if not a or a[0] in ("-h", "--help"):
+            print(__doc__.strip())
+        elif a[0] == "--gui":
+            gui()
+        elif a[0] == "--gps":
+            fix = gps_fix()
+            if not fix:
+                sys.exit("No GPS fix from gpsd")
+            print(describe([str(fix[0]), str(fix[1])]))
+        else:
+            print(describe([x.strip(",") for x in a]))
+    except ValueError as e:
+        sys.exit(str(e))

@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# lonestar-voacap - open the VOACAP predictor (pythonprop's voacapgui) and make sure it can start:
+#   * sets up ~/itshfbc (VOACAP's per-user data folder) the first time
+#   * shows the real error instead of silently doing nothing
+#   * if VOACAP isn't installed, offers to install it (needs internet) or open voacap.com
+set -uo pipefail
+ICON=/usr/share/lonestar/branding/lonestar-logo.svg
+LOG="$HOME/.local/state/lonestar/logs/voacap.log"; mkdir -p "$(dirname "$LOG")"
+z() { zenity --window-icon="$ICON" "$@" 2>/dev/null; }
+
+if ! command -v voacapgui >/dev/null || ! command -v voacapl >/dev/null; then
+  ans="$(z --question --width=460 --title="VOACAP" \
+    --text="VOACAP isn't installed on this computer yet.\n\n<b>Install it now</b> (needs internet and your password, about 1-3 minutes), or use the online VOACAP website instead?" \
+    --ok-label="Install VOACAP" --cancel-label="Close" --extra-button="Open voacap.com")" ; rc=$?
+  if [[ "$ans" == "Open voacap.com" ]]; then xdg-open https://www.voacap.com/hf/ >/dev/null 2>&1 & exit 0; fi
+  [[ $rc -eq 0 ]] || exit 0
+  pkexec /usr/local/sbin/lonestar-voacap-install 2>&1 | tee -a "$LOG" |
+    z --progress --pulsate --auto-close --no-cancel --title="VOACAP" --text="Installing VOACAP..."
+  if ! command -v voacapgui >/dev/null; then
+    z --error --width=460 --text="VOACAP couldn't be installed.\n\nDetails: /var/log/lonestar-build/voacap-install.log\nThe online version is at voacap.com/hf."
+    exit 1
+  fi
+fi
+
+# Per-user data folder (antenna files, run folder). New users get it from /etc/skel.
+if [[ ! -d "$HOME/itshfbc" ]]; then
+  if [[ -d /etc/skel/itshfbc ]]; then cp -r /etc/skel/itshfbc "$HOME/"
+  elif command -v makeitshfbc >/dev/null; then (cd "$HOME" && makeitshfbc) >>"$LOG" 2>&1
+  fi
+  # Packaged voacapl ships a template copy; use it if makeitshfbc didn't make one.
+  for t in /usr/share/voacapl/itshfbc /usr/local/share/voacapl/itshfbc; do
+    [[ -d "$HOME/itshfbc" || ! -d "$t" ]] || cp -r "$t" "$HOME/itshfbc"
+  done
+fi
+[[ -d "$HOME/itshfbc" ]] || { z --error --width=440 --text="VOACAP's data folder ~/itshfbc couldn't be created.\nTry in a terminal:  makeitshfbc\n\nLog: $LOG"; exit 1; }
+
+# Source builds put pythonprop's modules under /usr/local; make sure Python finds them.
+for d in /usr/local/lib/python3*/site-packages /usr/local/share/pythonprop /usr/local/share/pythonProp; do
+  [[ -d "$d" ]] && PYTHONPATH="$d${PYTHONPATH:+:$PYTHONPATH}"
+done
+export PYTHONPATH="${PYTHONPATH:-}"
+
+echo "=== $(date '+%F %T') voacapgui" >> "$LOG"
+start=$SECONDS
+voacapgui "$@" >>"$LOG" 2>&1; rc=$?
+if [[ $rc -ne 0 && $((SECONDS - start)) -lt 10 ]]; then
+  z --error --width=560 --title="VOACAP didn't start" \
+    --text="VOACAP closed straight away (code $rc). Last lines of the log:\n\n<tt>$(tail -8 "$LOG" | sed 's/&/\&amp;/g; s/</\&lt;/g')</tt>\n\nFull log: $LOG"
+fi
+exit "$rc"

@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# lonestar-winlink-setup - install Winlink Express into the LoneStar Wine prefix
+# (~/.wine-vara, 32-bit), the same one VARA HF/FM use, so they work together.
+#
+#   lonestar-winlink-setup            download latest from winlink.org and install
+#   lonestar-winlink-setup --mono     try Wine Mono instead of Microsoft .NET 4.8
+#                                     (much faster to set up; some forms may not work)
+#
+# Winlink Express is free software from the Amateur Radio Safety Foundation.
+# Microsoft .NET 4.8 is downloaded from Microsoft by winetricks.
+set -uo pipefail
+export WINEPREFIX="$HOME/.wine-vara" WINEARCH=win32 WINEDEBUG=-all
+DL_DIR="https://downloads.winlink.org/User%20Programs"
+EXE="$WINEPREFIX/drive_c/RMS Express/RMS Express.exe"
+ICON=/usr/share/lonestar/branding/lonestar-logo.svg
+z() { zenity --window-icon="$ICON" "$@" 2>/dev/null; }
+USE_MONO=""; [[ "${1:-}" == --mono ]] && USE_MONO=1
+
+command -v wine >/dev/null && command -v winetricks >/dev/null \
+  || { z --error --text="Wine and winetricks are needed but not installed."; exit 1; }
+
+if [[ -f "$EXE" ]]; then
+  z --question --text="Winlink Express is already installed.\n\nReinstall or update it?" --ok-label="Update" || exit 0
+fi
+
+z --info --width=480 --title="Winlink Express setup" --text="This installs <b>Winlink Express</b> into the same Wine setup as VARA.\n\n• Downloads the latest Winlink Express from winlink.org\n• $([[ -n $USE_MONO ]] && echo 'Uses Wine Mono (fast; some forms may not work)' || echo 'Installs Microsoft .NET 4.8 from Microsoft (takes 10-20 minutes)')\n• Needs an internet connection\n\nThe Winlink Express installer window will open near the end. Click through it with the defaults." || exit 0
+
+work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
+log="$HOME/.local/state/lonestar/logs/winlink-setup.log"; mkdir -p "$(dirname "$log")"; : > "$log"
+
+# Find the newest installer on downloads.winlink.org (names like Winlink_Express_install_1-8-5-0.zip).
+latest="$(curl -fsSL "$DL_DIR/" 2>>"$log" | grep -oE 'Winlink_Express_install_[0-9]+(-[0-9]+)+\.zip' | sort -uV | tail -1)"
+zip=""
+if [[ -n "$latest" ]] && curl -fL --retry 3 -o "$work/$latest" "$DL_DIR/$latest" >>"$log" 2>&1; then
+  zip="$work/$latest"
+else
+  z --warning --width=460 --text="Couldn't download Winlink Express automatically.\n\nDownload it yourself from <b>winlink.org/WinlinkExpress</b>, then pick the .zip (or .exe) in the next window."
+  zip="$(z --file-selection --title='Select Winlink Express installer (.zip or .exe)' --file-filter='Winlink Express | *.zip *.exe')" || exit 0
+fi
+
+(
+echo "5";  echo "# Preparing 32-bit Wine prefix ($WINEPREFIX)..."
+[[ -d "$WINEPREFIX" ]] || wineboot -i >>"$log" 2>&1
+if [[ -n "$USE_MONO" ]]; then
+  echo "30"; echo "# Using Wine Mono (preinstalled system-wide)..."
+else
+  echo "15"; echo "# Installing Microsoft .NET 4.8 - this is the slow part (10-20 min)..."
+  winetricks -q dotnet48 >>"$log" 2>&1
+fi
+lonestar-wine-comports >>"$log" 2>&1
+echo "70"; echo "# Installing Visual Basic 6 / C++ runtimes, sound and Windows version..."
+winetricks -q vb6run vcrun2015 >>"$log" 2>&1
+winetricks -q sound=alsa win7 >>"$log" 2>&1
+echo "85"; echo "# Running the Winlink Express installer - follow its window..."
+case "$zip" in
+  *.zip) unzip -oq "$zip" -d "$work/x" ;;
+  *.exe) mkdir -p "$work/x"; cp "$zip" "$work/x/" ;;
+esac
+# Installer names contain spaces/parentheses; copy to a plain name first.
+inst="$(find "$work/x" -iname '*.exe' | head -1)"
+[[ -n "$inst" ]] && cp "$inst" "$work/winlink_setup.exe" && wine "$work/winlink_setup.exe" >>"$log" 2>&1
+# Some Winlink Express versions refuse "Windows 7" - pin the app to Windows 10.
+wine reg add 'HKCU\Software\Wine\AppDefaults\RMS Express.exe' /v Version /d win10 /f >>"$log" 2>&1
+echo "100"; echo "# Done"
+) | z --progress --title="Winlink Express setup" --width=480 --auto-close --percentage=0
+
+if [[ -f "$EXE" ]]; then
+  z --info --width=480 --title="Winlink Express installed" --text="<b>Winlink Express is installed.</b>\n\nStart it from <b>LoneStar Shack</b> (profile <i>Winlink Express + VARA</i>) so it shuts down cleanly.\n\nFirst run:\n• Enter your callsign and Winlink password\n• Settings → VARA HF/FM TNC: host 127.0.0.1, port 8300\n• Untick <i>Automatically launch VARA</i>; the Shack starts VARA for you\n• Radio Setup: radio model, serial port <b>COM1</b> (your radio, found automatically), baud as shown in the Shack window\n• PTT: CAT, or <b>COM2</b> RTS for a Digirig / Yaesu Standard port\n\nCOM1/COM2 always point at the radio, whatever /dev/ttyUSB number Linux gives it - the Shack refreshes them every start."
+else
+  z --error --width=460 --text="Winlink Express didn't finish installing.\n\nThe log is in:\n$log\n\nTry again, or try:  lonestar-winlink-setup --mono"
+  exit 1
+fi

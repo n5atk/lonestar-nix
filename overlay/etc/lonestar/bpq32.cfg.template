@@ -1,0 +1,53 @@
+; LinBPQ starter configuration written by LoneStar *Nix (~/.config/lonestar/linbpq/bpq32.cfg)
+; A packet node with a mailbox (BBS) and chat, on FM packet through Direwolf (KISS TCP 8001),
+; managed from the web page http://localhost:8008 (login in LOGIN.txt next to this file).
+; Full reference: https://www.cantab.net/users/john.wiseman/Documents/BPQCFGFile.html
+SIMPLE
+NODECALL=@CALL@-7
+NODEALIAS=@ALIAS@
+LOCATOR=@GRID@
+
+IDMSG:
+@CALL@-7 LoneStar *Nix packet node
+***
+CTEXT:
+Welcome to @CALL@'s LoneStar node.  BBS = mailbox  CHAT = chat  ? = help
+***
+
+; FM packet through Direwolf (the Shack profile "Packet node + mailbox" starts both)
+PORT
+ PORTNUM=1
+ ID=FM packet (Direwolf)
+ TYPE=ASYNC
+ PROTOCOL=KISS
+ IPADDR=127.0.0.1
+ TCPPORT=8001
+ CHANNEL=A
+ QUALITY=192
+ MAXFRAME=4
+ FRACK=5000
+ RESPTIME=1000
+ENDPORT
+
+; Telnet + web management (localhost only by default - see BUILD-GUIDE before opening it up)
+PORT
+ PORTNUM=2
+ ID=Telnet and web
+ DRIVER=TELNET
+ CONFIG
+ LOGGING=1
+ HTTPPORT=8008
+ TCPPORT=8010
+ FBBPORT=8011
+ MAXSESSIONS=10
+ USER=@CALL@,@PASS@,@CALL@,"",SYSOP
+; Winlink RMS gateway (needs internet and a Winlink sysop account): set CMS=1 and your
+; gateway password, then un-comment the RMS application line at the bottom.
+ CMS=0
+ CMSCALL=@CALL@
+ CMSPASS=
+ENDPORT
+
+APPLICATION 1,BBS,,@CALL@-1,@ALIAS@B,255
+APPLICATION 2,CHAT,,@CALL@-2,@ALIAS@C,255
+;APPLICATION 3,RMS,C 2 CMS,@CALL@-10,,255

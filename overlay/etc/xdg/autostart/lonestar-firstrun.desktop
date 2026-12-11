@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=LoneStar Station Setup
+Exec=lonestar-firstrun --autostart
+NoDisplay=true
+X-GNOME-Autostart-Delay=6

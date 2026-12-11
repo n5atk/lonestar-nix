@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install Winlink Express
+Comment=Install or update Winlink Express in Wine (shares VARA's setup)
+Exec=lonestar-winlink-setup
+Icon=system-software-install
+Terminal=false
+Categories=HamRadio;Network;

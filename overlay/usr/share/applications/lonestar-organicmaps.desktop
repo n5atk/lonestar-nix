@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Maps
+GenericName=Offline maps and directions (Organic Maps)
+Comment=Search places and get directions, with or without internet. Download your area once.
+Exec=lonestar-organicmaps
+Icon=find-location
+Terminal=false
+Categories=Utility;Maps;
+Keywords=map;maps;directions;navigation;offline;gps;google;apple;organic;

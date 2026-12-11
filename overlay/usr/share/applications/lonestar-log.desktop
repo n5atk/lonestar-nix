@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=LoneStar Log
+GenericName=Ham radio logbook
+Comment=Log contacts, see the path on a globe, upload to QRZ and LoTW, frequency and mode read from the radio
+Exec=lonestar-log
+Icon=/usr/share/lonestar/branding/lonestar-logo.svg
+Terminal=false
+Categories=HamRadio;Network;
+Keywords=log;logbook;qso;qrz;lotw;adif;tqsl;globe;

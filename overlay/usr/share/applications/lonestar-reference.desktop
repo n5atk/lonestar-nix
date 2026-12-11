@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=E-Comm Quick Reference
+Comment=Frequencies, ICS forms, phonetics, net procedure
+Exec=xdg-open /usr/share/lonestar/reference/index.html
+Icon=accessories-dictionary
+Terminal=false
+Categories=HamRadio;Education;

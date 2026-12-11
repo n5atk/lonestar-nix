@@ -1,0 +1,38 @@
+# Radios that connect through an interface cable (Digirig, AIOC, CM108, SignaLink).
+# Name|kind|top packet baud|note        Shown when LoneStar asks "Which radio is on this cable?"
+# --- mobiles with a DATA jack (best for packet)
+Yaesu FTM-300D|fm|9600|rear DATA jack
+Yaesu FTM-400XDR|fm|9600|rear DATA jack
+Yaesu FTM-500D|fm|9600|rear DATA jack
+Yaesu FTM-6000|fm|9600|DATA jack
+Kenwood TM-V71A|fm|9600|rear DATA jack
+Kenwood TM-D710G / D710GA|fm|9600|DATA jack (or its built-in TNC)
+Icom IC-2730A|fm|9600|DATA jack
+Icom ID-5100|fm|9600|DATA jack
+Yaesu FT-817 / FT-818|fm|9600|DATA jack
+Yaesu FT-857 / FT-857D / FT-897 / FT-897D|fm|9600|DATA jack
+TYT TH-9800|fm|1200|mic/speaker
+# --- HTs and mobiles through the mic/speaker jack
+Baofeng UV-5R|fm|1200|K1 jack (AIOC / Digirig K1 cable)
+Baofeng BF-F8HP|fm|1200|K1 jack
+Baofeng UV-82|fm|1200|K1 jack
+Baofeng UV-5RM|fm|1200|K1 jack
+Baofeng UV-17 Pro|fm|1200|K1 jack
+BTECH UV-5X3|fm|1200|K1 jack
+BTECH UV-Pro|fm|1200|K1 jack (also has a Bluetooth TNC)
+Vero VR-N76 / VR-N7500|fm|1200|K1 jack (also has a Bluetooth TNC)
+AnyTone AT-D878UV|fm|1200|K1 jack
+AnyTone AT-D578UV|fm|1200|mic jack
+Radioddity GD-77|fm|1200|K1 jack
+TYT MD-380|fm|1200|K1 jack
+Wouxun KG-UV9D|fm|1200|K1 jack
+Yaesu FT-5DR|fm|1200|mic/speaker jack
+Yaesu FT-3DR|fm|1200|mic/speaker jack
+Yaesu FT-70DR|fm|1200|mic/speaker jack
+Yaesu FT-65R|fm|1200|mic/speaker jack
+Icom ID-52A|fm|1200|mic/speaker jack
+Icom ID-50A|fm|1200|mic/speaker jack
+Kenwood TH-D74 / TH-D75 (audio)|fm|1200|mic/speaker jack (or its built-in TNC over USB)
+Yaesu FT-2980R|fm|1200|mic jack
+Yaesu FT-2900R|fm|1200|mic jack
+Kenwood TM-281A|fm|1200|mic jack

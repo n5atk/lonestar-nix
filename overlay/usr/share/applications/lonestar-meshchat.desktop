@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Reticulum MeshChat
+GenericName=Mesh messaging (Reticulum)
+Comment=Encrypted messages, voice calls and files over a Reticulum mesh: Wi-Fi/LAN, internet, LoRa RNode or packet radio. No servers, no phone network needed
+Exec=meshchat
+Icon=/usr/share/lonestar/branding/lonestar-logo.svg
+Terminal=false
+Categories=HamRadio;Network;Chat;
+Keywords=reticulum;meshchat;mesh;lxmf;nomadnet;rnode;lora;chat;grid down;
+StartupWMClass=reticulum-meshchat

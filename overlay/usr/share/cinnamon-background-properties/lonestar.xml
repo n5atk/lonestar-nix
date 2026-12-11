@@ -1,0 +1,94 @@
+<?xml version="1.0"?>
+<!DOCTYPE wallpapers SYSTEM "gnome-wp-list.dtd">
+<wallpapers>
+  <wallpaper deleted="false">
+    <name>LoneStar</name>
+    <filename>/usr/share/lonestar/branding/lonestar-wallpaper.png</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>LoneStar (no text)</name>
+    <filename>/usr/share/lonestar/branding/lonestar-grub.png</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>LoneStar - Texas Dusk</name>
+    <filename>/usr/share/backgrounds/lonestar/lonestar-texas-dusk.jpg</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>LoneStar - Lone Star Night</name>
+    <filename>/usr/share/backgrounds/lonestar/lonestar-lone-star-night.jpg</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>LoneStar - HF Waterfall</name>
+    <filename>/usr/share/backgrounds/lonestar/lonestar-hf-waterfall.jpg</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>LoneStar - Morse Lines</name>
+    <filename>/usr/share/backgrounds/lonestar/lonestar-morse-lines.jpg</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>LoneStar - Tower at Sunset</name>
+    <filename>/usr/share/backgrounds/lonestar/lonestar-tower-sunset.jpg</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>LoneStar - Yagi on the Hill</name>
+    <filename>/usr/share/backgrounds/lonestar/lonestar-yagi-hill.jpg</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>LoneStar - Great Circle Paths</name>
+    <filename>/usr/share/backgrounds/lonestar/lonestar-great-circle.jpg</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>LoneStar - Bluebonnet Field</name>
+    <filename>/usr/share/backgrounds/lonestar/lonestar-bluebonnets.jpg</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>LoneStar - Oscilloscope</name>
+    <filename>/usr/share/backgrounds/lonestar/lonestar-oscilloscope.jpg</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>LoneStar - Topo Map</name>
+    <filename>/usr/share/backgrounds/lonestar/lonestar-topo.jpg</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>LoneStar - Aurora Night</name>
+    <filename>/usr/share/backgrounds/lonestar/lonestar-aurora.jpg</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>LoneStar - Moon and Dipole</name>
+    <filename>/usr/share/backgrounds/lonestar/lonestar-moon-dipole.jpg</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>LoneStar - Smith Chart</name>
+    <filename>/usr/share/backgrounds/lonestar/lonestar-smith-chart.jpg</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>LoneStar - EmComm Beacon</name>
+    <filename>/usr/share/backgrounds/lonestar/lonestar-emcomm-beacon.jpg</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>LoneStar - Paper Star (light)</name>
+    <filename>/usr/share/backgrounds/lonestar/lonestar-paper-star.jpg</filename>
+    <options>zoom</options>
+  </wallpaper>
+  <wallpaper deleted="false">
+    <name>LoneStar - Prairie Night</name>
+    <filename>/usr/share/backgrounds/lonestar/lonestar-prairie-night.jpg</filename>
+    <options>zoom</options>
+  </wallpaper>
+</wallpapers>

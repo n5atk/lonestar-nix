@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install VARA HF / FM
+Comment=Set up VARA in Wine from your downloaded installers
+Exec=lonestar-vara-setup
+Icon=system-software-install
+Terminal=false
+Categories=HamRadio;Network;

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Offline Pack
+Comment=Download offline maps, Wikipedia and medical reference
+Exec=lonestar-offline-pack
+Icon=folder-download
+Terminal=false
+Categories=HamRadio;Utility;

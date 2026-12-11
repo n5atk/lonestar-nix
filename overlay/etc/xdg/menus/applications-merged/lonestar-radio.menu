@@ -1,0 +1,15 @@
+<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN" "http://www.freedesktop.org/standards/menu-spec/menu-1.0.dtd">
+<Menu>
+  <Name>Applications</Name>
+  <Menu>
+    <Name>Radio &amp; E-Comm</Name>
+    <Directory>lonestar-radio.directory</Directory>
+    <Include><Category>HamRadio</Category></Include>
+  </Menu>
+  <!-- Keep ham apps out of the other categories so the daily-driver menu stays clean -->
+  <Menu><Name>Internet</Name><Exclude><Category>HamRadio</Category></Exclude></Menu>
+  <Menu><Name>Accessories</Name><Exclude><Category>HamRadio</Category></Exclude></Menu>
+  <Menu><Name>Education</Name><Exclude><Category>HamRadio</Category></Exclude></Menu>
+  <Menu><Name>Science</Name><Exclude><Category>HamRadio</Category></Exclude></Menu>
+  <Menu><Name>Other</Name><Exclude><Category>HamRadio</Category></Exclude></Menu>
+</Menu>

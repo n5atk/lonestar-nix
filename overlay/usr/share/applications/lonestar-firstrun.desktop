@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Station Setup
+Comment=Callsign, grid square, rig control and optional extras
+Exec=lonestar-firstrun
+Icon=preferences-system
+Terminal=false
+Categories=HamRadio;Settings;

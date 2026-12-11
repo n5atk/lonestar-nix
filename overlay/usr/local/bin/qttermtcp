@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Start QtTermTCP in its own settings folder (it keeps QtTermTCP.ini in the folder it starts in).
+bin=/usr/local/lib/lonestar/QtTermTCP
+[[ -x "$bin" ]] || { zenity --error --text="QtTermTCP isn't installed (the build couldn't compile or download it)." 2>/dev/null || echo "QtTermTCP not installed"; exit 1; }
+d="$HOME/.config/lonestar/qttermtcp"; mkdir -p "$d"; cd "$d" || exit 1
+exec "$bin" "$@"

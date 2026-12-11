@@ -1,0 +1,23 @@
+LoneStar *Nix - how to get the source code
+
+LoneStar *Nix contains software released under the GNU General Public License and
+similar licenses that require the source code to be available to you.
+
+1. The LoneStar *Nix kit (all the scripts, tools and artwork that build this system)
+   is the zip file the system was built from. It is plain text and can be read as is.
+
+2. The source of every package taken from the Linux Mint and Ubuntu repositories is
+   published by those projects:
+     Ubuntu:      https://launchpad.net/ubuntu   or   apt source <package>
+     Linux Mint:  https://github.com/linuxmint   or   apt source <package>
+   (Turn on "Source code" in Software Sources, or add deb-src lines, to use apt source.)
+
+3. The source of the programs added by the kit is at the addresses in
+   THIRD-PARTY-NOTICES.md.
+
+4. If you cannot get any of this, write to the address below and a copy of the
+   corresponding source will be sent to you for the cost of the media and postage,
+   for at least three years after you received this system.
+
+   Contact: ______________________________   (the person distributing this ISO
+   fills this in before sharing it)

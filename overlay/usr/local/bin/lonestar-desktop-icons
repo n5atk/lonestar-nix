@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# lonestar-desktop-icons - put "LoneStar Shack" and "Stop LoneStar Shack" on the desktop.
+#   (no option)  once per user at login; if you delete the icons they stay deleted
+#   --force      put them back (menu: right-click LoneStar Shack -> Put Shack icons on the desktop)
+set -uo pipefail
+MARK="$HOME/.config/lonestar/desktop-icons-done"; RMARK="$HOME/.config/lonestar/desktop-guide-done"
+desk="$(xdg-user-dir DESKTOP 2>/dev/null)"; [[ -n "$desk" && "$desk" != "$HOME" ]] || desk="$HOME/Desktop"
+mkdir -p "$desk" "$(dirname "$MARK")"
+# The programs guide goes on the desktop once; if you delete it, it stays deleted (--force puts it back)
+GUIDE=/usr/share/lonestar/LoneStar-Programs.txt
+if [[ -f "$GUIDE" && ( "${1:-}" == --force || ! -f "$RMARK" ) ]]; then
+  [[ "${1:-}" == --force || ! -e "$desk/LoneStar Programs Guide.txt" ]] && install -m 644 "$GUIDE" "$desk/LoneStar Programs Guide.txt"
+  touch "$RMARK"
+fi
+[[ "${1:-}" != --force && -f "$MARK" ]] && exit 0
+for n in lonestar-shack lonestar-shack-stop; do
+  src="/usr/share/applications/$n.desktop"; dst="$desk/$n.desktop"
+  [[ -f "$src" ]] || continue
+  [[ "${1:-}" == --force || ! -e "$dst" ]] && install -m 755 "$src" "$dst"
+  # Nemo runs desktop launchers that are executable; also mark trusted for other file managers.
+  gio set "$dst" metadata::trusted true 2>/dev/null || true
+done
+touch "$MARK"
+exit 0

@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# lonestar-apt-clean - keep apt pointed at the real Mint/Ubuntu servers.
+# The installer copies the install USB into the package sources as
+# "cdrom:[LoneStar *Nix ...]". That entry breaks/clutters updates once the
+# USB is unplugged, so it is switched off here (runs at boot on installed systems).
+set -uo pipefail
+changed=""
+for f in /etc/apt/sources.list /etc/apt/sources.list.d/*.list; do
+  [[ -f "$f" ]] || continue
+  if grep -qE '^[[:space:]]*deb(-src)?[[:space:]]+(\[[^]]*\][[:space:]]+)?cdrom:' "$f"; then
+    sed -i -E 's/^([[:space:]]*deb(-src)?[[:space:]]+(\[[^]]*\][[:space:]]+)?cdrom:)/# disabled by LoneStar (install USB): \1/' "$f"
+    changed+=" $f"
+  fi
+done
+# deb822 style (*.sources): disable any stanza whose URIs are cdrom:
+for f in /etc/apt/sources.list.d/*.sources; do
+  [[ -f "$f" ]] || continue
+  grep -qiE '^URIs:.*cdrom:' "$f" || continue
+  python3 - "$f" <<'PY'
+import re, sys
+p = sys.argv[1]; out = []
+for st in re.split(r'\n\s*\n', open(p).read().strip()):
+    if re.search(r'(?im)^URIs:.*cdrom:', st):
+        st = re.sub(r'(?im)^Enabled:.*\n?', '', st).rstrip() + '\nEnabled: no'
+    out.append(st)
+open(p, 'w').write('\n\n'.join(out) + '\n')
+PY
+  changed+=" $f"
+done
+# Leftover build-time apt settings (normally removed by the build) - never keep them.
+rm -f /etc/apt/apt.conf.d/99lonestar-build
+[[ -n "$changed" ]] && echo "lonestar-apt-clean: disabled install-USB source in:$changed"
+exit 0

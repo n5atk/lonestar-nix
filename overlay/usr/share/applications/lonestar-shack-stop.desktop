@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Stop LoneStar Shack
+GenericName=Back to daily driver
+Comment=Shut down every ham radio program
+Exec=lonestar-shack --stop
+Icon=/usr/share/lonestar/branding/lonestar-shack-stop.svg
+Terminal=false
+Categories=HamRadio;Network;
+Keywords=ham;radio;stop;kill;

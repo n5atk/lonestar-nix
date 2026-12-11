@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=ARDOP HF Modem
+GenericName=HF Winlink modem
+Comment=Open-source HF modem for Winlink with Pat. Starts through LoneStar Shack (profile "Winlink over HF with ARDOP")
+Exec=lonestar-shack
+Icon=/usr/share/lonestar/branding/lonestar-logo.svg
+Terminal=false
+Categories=HamRadio;Network;
+Keywords=ardop;ardopcf;winlink;hf;pat;modem;

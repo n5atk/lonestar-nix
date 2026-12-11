@@ -1,0 +1,17 @@
+[org.cinnamon.desktop.background]
+picture-uri='file:///usr/share/backgrounds/lonestar/lonestar-default.png'
+picture-options='zoom'
+primary-color='#0b1424'
+
+[org.cinnamon.desktop.interface]
+gtk-theme='Mint-Y-Dark-Blue'
+icon-theme='Mint-Y-Blue'
+
+[org.cinnamon.theme]
+name='Mint-Y-Dark-Blue'
+
+[org.cinnamon.desktop.wm.preferences]
+theme='Mint-Y-Dark-Blue'
+
+[org.cinnamon.desktop.screensaver]
+show-clock=true

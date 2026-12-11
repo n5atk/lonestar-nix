@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# lonestar-cw - LoneStar CW, the CW (Morse) decoder and keyboard sender.
+#   lonestar-cw            start it (if it is not running) and open its window
+#   lonestar-cw --serve    run the server in the foreground (LoneStar Shack uses this), then open the window
+#   lonestar-cw --no-window / --stop / --status
+PORT="${LSCW_PORT:-8091}"; URL="http://127.0.0.1:$PORT/"
+APP=/usr/share/lonestar/cw/lscw.py
+up() { curl -fs -m 1 "${URL}api/ping" >/dev/null 2>&1; }
+window() {
+  # an app-style window when Chromium/Chrome is there, otherwise the default browser
+  for b in chromium chromium-browser google-chrome brave-browser; do
+    command -v "$b" >/dev/null 2>&1 && { "$b" --app="$URL" --class=LoneStarCW >/dev/null 2>&1 & return; }
+  done
+  xdg-open "$URL" >/dev/null 2>&1 &
+}
+wait_up() { for _ in $(seq 1 40); do up && return 0; sleep 0.15; done; return 1; }
+mode="${1:-}"
+case "$mode" in
+  --stop)   pkill -u "$USER" -f "lscw\.py --port $PORT" && echo "LoneStar CW stopped." ; exit 0 ;;
+  --status) up && echo "running on $URL" || echo "not running"; exit 0 ;;
+  --serve)
+    if up; then window; exit 0; fi
+    python3 "$APP" --port "$PORT" &
+    pid=$!; trap 'kill $pid 2>/dev/null' EXIT TERM INT
+    wait_up && [[ -z "${LSCW_NO_WINDOW:-}" ]] && window
+    wait "$pid" ;;
+  *)
+    if ! up; then
+      nohup python3 "$APP" --port "$PORT" >/dev/null 2>&1 &
+      disown 2>/dev/null
+      wait_up || { echo "LoneStar CW did not start (port $PORT busy?)" >&2; exit 1; }
+    fi
+    [[ "$mode" == --no-window ]] || window ;;
+esac

@@ -1,0 +1,22 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>LoneStar *Nix</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;font-family:"Ubuntu","DejaVu Sans",sans-serif;color:#f1f5f9}
+  body{background:#0b1220 url(lonestar-wallpaper.png) center/cover no-repeat}
+  .s{position:absolute;inset:auto 0 0 0;padding:28px 36px 34px;background:linear-gradient(transparent,rgba(5,10,20,.92) 35%);
+     opacity:0;transition:opacity .8s}
+  .s.on{opacity:1}
+  h1{margin:0 0 8px;font-size:26px;color:#fbbf24}
+  p{margin:0;font-size:16px;line-height:1.45;max-width:720px}
+</style></head><body>
+<div class="s on"><h1>Welcome to LoneStar *Nix</h1><p>A full daily-driver desktop that turns into a radio station when you need one.</p></div>
+<div class="s"><h1>LoneStar Shack</h1><p>One click starts a whole operating setup - Winlink, FT8, JS8Call, packet, APRS - and finds your radio by itself. One click shuts every radio program down again.</p></div>
+<div class="s"><h1>Winlink, any way you like</h1><p>Pat or Winlink Express, over VARA, ARDOP, Mercury or VHF packet.</p></div>
+<div class="s"><h1>Packet radio</h1><p>Direwolf, QtSoundModem and QtTermTCP for FM 1200 baud and HF 300 baud packet, plus Xastir and YAAC for APRS.</p></div>
+<div class="s"><h1>Grid down ready</h1><p>Offline maps, Garmin map downloads, offline Wikipedia and medical reference, and VOACAP propagation predictions that work without internet.</p></div>
+<div class="s"><h1>After the restart</h1><p>Station Setup asks for your callsign and grid once. Plug in your radio and open the Shack.</p></div>
+<script>
+  var s=document.querySelectorAll('.s'),i=0;
+  setInterval(function(){s[i].classList.remove('on');i=(i+1)%s.length;s[i].classList.add('on');},9000);
+</script>
+</body></html>

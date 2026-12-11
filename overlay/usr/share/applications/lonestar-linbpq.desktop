@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=LinBPQ Packet Node
+GenericName=Packet node, BBS and Winlink gateway
+Comment=Packet node + mailbox (BBS) with Direwolf. Starts through LoneStar Shack (profile "Packet node + mailbox")
+Exec=lonestar-shack
+Icon=/usr/share/lonestar/branding/lonestar-logo.svg
+Terminal=false
+Categories=HamRadio;Network;
+Keywords=linbpq;bpq;bbs;node;packet;rms;gateway;

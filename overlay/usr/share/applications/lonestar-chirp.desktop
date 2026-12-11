@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=CHIRP
+GenericName=Radio programming
+Comment=Program channels and memories into your radios (Baofeng, Yaesu, Icom, Kenwood...)
+Exec=chirp
+Icon=media-flash
+Terminal=false
+Categories=HamRadio;Network;
+Keywords=chirp;program;memories;channels;baofeng;yaesu;icom;kenwood;

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=QtSoundModem
+GenericName=Packet sound modem
+Comment=UZ7HO-style sound modem for FM packet (1200 baud) and HF packet (300 baud). KISS on port 8100, AGW on 8000
+Exec=qtsoundmodem
+Icon=/usr/share/lonestar/branding/lonestar-logo.svg
+Terminal=false
+Categories=HamRadio;Network;
+Keywords=packet;soundmodem;uz7ho;kiss;agw;ax25;tnc;

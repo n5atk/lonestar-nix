@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=VOACAP Propagation
+GenericName=HF propagation prediction
+Comment=Which band and time will reach a station? Point-to-point HF predictions (works offline)
+Exec=lonestar-voacap
+Icon=/usr/share/lonestar/branding/lonestar-logo.svg
+Terminal=false
+Categories=HamRadio;Network;
+Keywords=voacap;propagation;hf;muf;pythonprop;

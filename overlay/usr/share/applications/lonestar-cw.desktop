@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=LoneStar CW
+GenericName=CW (Morse) decoder and keyboard sender
+Comment=Read Morse code as text and send CW by typing - for radios by Yaesu, Icom and Kenwood
+Exec=lonestar-cw
+Icon=/usr/share/lonestar/branding/lonestar-logo.svg
+Terminal=false
+Categories=HamRadio;Network;
+Keywords=cw;morse;decoder;keyer;code;ham;

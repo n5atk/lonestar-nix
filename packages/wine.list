@@ -1,0 +1,8 @@
+wine
+wine64
+wine32:i386
+winetricks
+cabextract
+unzip
+binutils
+xz-utils

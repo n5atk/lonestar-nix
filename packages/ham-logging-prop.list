@@ -1,0 +1,19 @@
+# Logging (QLog comes from its author's PPA - see module 25)
+cqrlog
+klog
+xlog
+tlf
+# Build deps for VOACAP (used only if Ubuntu's voacapl/pythonprop .debs can't be installed)
+gfortran
+autoconf
+automake
+libtool
+yelp-tools
+itstool
+gettext
+python3-matplotlib
+python3-cartopy
+python3-scipy
+python3-gi
+gir1.2-gtk-3.0
+tqsl

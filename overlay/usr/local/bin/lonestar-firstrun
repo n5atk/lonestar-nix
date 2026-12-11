@@ -1,0 +1,160 @@
+#!/usr/bin/env bash
+# lonestar-firstrun - LoneStar *Nix station setup wizard.
+# Runs once at first login (autostart), any time from the menu, or:
+#   lonestar-firstrun --direwolf-only   just (re)write the Direwolf config
+set -uo pipefail
+CONF_DIR="$HOME/.config/lonestar"
+STATION="$CONF_DIR/station.conf"
+ICON=/usr/share/lonestar/branding/lonestar-logo.svg
+mkdir -p "$CONF_DIR"
+z() { zenity --window-icon="$ICON" "$@" 2>/dev/null; }
+
+LIVE=""; grep -qE 'boot=(casper|live)' /proc/cmdline && LIVE=1
+PERSIST=""; [[ -n "$LIVE" ]] && grep -qE '(^| )persistent( |$)' /proc/cmdline && PERSIST=1
+
+if [[ "${1:-}" == --autostart ]]; then
+  grep -qE '^CALLSIGN="?[A-Z0-9]' "$STATION" 2>/dev/null && exit 0   # radio-detect may create the file first
+  if [[ -n "$LIVE" ]]; then
+    # Live USB: offer (don't force) a quick setup. On a persistent stick the answer
+    # is remembered; on a plain stick it's asked once per boot.
+    [[ -f "$CONF_DIR/live-skip" ]] && exit 0
+    if [[ -n "$PERSIST" ]]; then keep="This USB has persistence, so your settings will be kept."
+    else keep="This USB has no persistence, so settings last until you shut down. See the guide to make a persistent go-kit stick."; fi
+    rc=0
+    ans="$(z --question --width=460 --title="LoneStar *Nix - live USB" \
+      --text="<b>You're running LoneStar *Nix from USB.</b>\n\nSet up your station (callsign, grid, rig) for this session?\n\n$keep\n\nTo install to this computer, use <b>Install LoneStar *Nix</b> on the desktop." \
+      --ok-label="Set up station" --cancel-label="Not now" --extra-button="Don't ask again")" || rc=$?
+    [[ "$ans" == "Don't ask again" ]] && { touch "$CONF_DIR/live-skip"; exit 0; }
+    [[ $rc -ne 0 ]] && exit 0
+  fi
+fi
+
+CALLSIGN="" NAME="" GRID="" RIG_MODEL="" RIG_PORT="" RIG_BAUD="" RIG_LABEL="" AUDIO_DEV="default" PTT="" PKT_BAUD="" FM_AUDIO_DEV="" FM_PTT="" FM_PKT_BAUD=""
+# shellcheck disable=SC1090
+[[ -f "$STATION" ]] && source "$STATION"
+
+write_direwolf() {
+  local tpl=/etc/lonestar/direwolf.conf.template out="$CONF_DIR/direwolf.conf"
+  [[ -f "$tpl" ]] || return 0
+  # Two radios at once: Direwolf (FM packet/APRS) uses the FM radio.
+  local aud="${AUDIO_DEV:-default}" ptt="${PTT:-#PTT RIG 2 localhost:4532}" baud="${PKT_BAUD:-1200}"
+  if [[ -n "${FM_AUDIO_DEV:-}" ]]; then aud="$FM_AUDIO_DEV"; ptt="${FM_PTT:-#PTT (VOX)}"; baud="${FM_PKT_BAUD:-1200}"; fi
+  [[ "$baud" =~ ^(1200|9600)$ ]] || baud=1200
+  # Direwolf cuts the sound card name after 29 characters, so "plughw:CARD=AllInOneCable,DEV=0" loses its "=0".
+  # The short form "plughw:AllInOneCable,0" means the same card and always fits.
+  aud="$(sed -E 's/^(plug)?hw:CARD=([^,]+),DEV=([0-9]+)$/\1hw:\2,\3/' <<<"$aud")"
+  sed -e "s/@CALLSIGN@/${CALLSIGN:-N0CALL}/g" -e "s/@AUDIO@/$aud/g" -e "s/@BAUD@/$baud/g" \
+      -e "s|@PTT@|$ptt|g" "$tpl" > "$out"
+}
+if [[ "${1:-}" == --direwolf-only ]]; then write_direwolf; exit 0; fi
+
+z --info --width=480 --title="Welcome to LoneStar *Nix" \
+  --text="<big><b>Howdy, and welcome to LoneStar *Nix.</b></big>\n\nThis is an everyday desktop with a full ham radio and emergency-comms station built in.\n\nThe radio programs never run in the background. Open <b>LoneStar Shack</b> when you want to operate. Close it and every radio program shuts down.\n\nNext: a few details about your station. You can skip any of them and come back later from Menu → Radio &amp; E-Comm → Station Setup." || exit 0
+
+form="$(z --forms --width=480 --title="Station details" --text="Your station (used by WSJT-X, JS8Call, Pat, Direwolf, AX.25)" \
+  --add-entry="Callsign (blank if unlicensed)" \
+  --add-entry="Name" \
+  --add-entry="Grid square (e.g. EM10dg), or leave blank" \
+  --add-entry="Latitude, Longitude (to work out the grid)" \
+  --separator='|')" || form="|||"
+IFS='|' read -r f_call f_name f_grid f_ll <<<"$form"
+CALLSIGN="$(tr -cd 'A-Za-z0-9/' <<<"${f_call:-$CALLSIGN}" | tr a-z A-Z)"
+NAME="${f_name:-$NAME}"
+if [[ -n "${f_grid// /}" ]]; then GRID="$(tr -cd 'A-Za-z0-9' <<<"$f_grid")"
+elif [[ -n "${f_ll// /}" ]]; then GRID="$(lonestar-grid ${f_ll//,/ } 2>/dev/null | awk '{print $NF}')"
+fi
+
+# Station keys only - radio keys (RIG_*, PTT, AUDIO_DEV) belong to lonestar-radio-detect.
+tmp="$(mktemp)"
+{ echo "# LoneStar *Nix station settings - edit freely or re-run Station Setup."
+  grep -vE '^(#|CALLSIGN=|NAME=|GRID=)' "$STATION" 2>/dev/null
+  echo "CALLSIGN=\"$CALLSIGN\""; echo "NAME=\"$NAME\""; echo "GRID=\"$GRID\""; } > "$tmp"
+mv "$tmp" "$STATION"
+
+# Radio: found automatically. Asks one question only if the model can't be read from the cable.
+z --info --width=440 --title="Your radio" --text="If your radio is connected by USB, <b>switch it on</b> now.\n\nLoneStar finds the radio, its speed and its sound card by itself - and does it again every time you open LoneStar Shack, so you can plug in a different radio later." --ok-label="Find my radio"
+if command -v lonestar-radio-detect >/dev/null; then
+  res="$(lonestar-radio-detect 2>/dev/null | tail -1)"
+  IFS='|' read -r st lbl baud aud <<<"$res"
+  case "$st" in
+    OK)    z --info --width=420 --text="Found: <b>$lbl</b> at $baud baud.\nSound card: ${aud:-default}\n\nWSJT-X, JS8Call, fldigi, Direwolf and VARA are set to use it." ;;
+    NOCAT) z --info --width=420 --text="Found a radio interface (${lbl}) and sound card ${aud:-default},\nbut the radio didn't answer CAT commands.\n\nThat's fine for now - LoneStar checks again each time the Shack starts." ;;
+    *)     z --info --width=420 --text="No radio found right now.\nJust plug it in before you open LoneStar Shack - it will be found then." ;;
+  esac
+fi
+# shellcheck disable=SC1090
+source "$STATION"
+
+# ---- push settings into the apps ----------------------------------------
+write_direwolf
+
+python3 - "$CALLSIGN" "$GRID" <<'PY'
+import configparser, os, sys
+call, grid = sys.argv[1:3]
+for path, sect in ((os.path.expanduser("~/.config/WSJT-X.ini"), "Configuration"),
+                   (os.path.expanduser("~/.config/JS8Call.ini"), "Configuration")):
+    c = configparser.ConfigParser(interpolation=None, delimiters=("=",), strict=False); c.optionxform = str
+    try: c.read(path)
+    except configparser.Error: continue
+    c.setdefault(sect, {})
+    if call: c[sect]["MyCall"] = call
+    if grid: c[sect]["MyGrid"] = grid[:6]
+    # Always Hamlib NET rigctl -> the shared rigctld the Shack starts when a radio is found
+    if True:
+        c[sect]["Rig"] = "Hamlib NET rigctl"; c[sect]["CATNetworkPort"] = "localhost:4532"
+    with open(path, "w") as f: c.write(f, space_around_delimiters=False)
+PY
+
+if command -v pat >/dev/null && [[ -n "$CALLSIGN" ]]; then
+  EDITOR=true pat configure >/dev/null 2>&1 || true
+  python3 - "$CALLSIGN" "$GRID" <<'PY'
+import json, os, sys
+p = os.path.expanduser("~/.config/pat/config.json")
+try: cfg = json.load(open(p))
+except Exception: cfg = {}
+cfg["mycall"] = sys.argv[1]
+if sys.argv[2]: cfg["locator"] = sys.argv[2][:6]
+cfg.setdefault("ax25", {})["port"] = "radio"
+cfg.setdefault("varahf", {}).setdefault("addr", "localhost:8300")
+cfg.setdefault("varafm", {}).setdefault("addr", "localhost:8300")
+cfg.setdefault("ardop", {}).setdefault("addr", "localhost:8515")
+os.makedirs(os.path.dirname(p), exist_ok=True)
+json.dump(cfg, open(p, "w"), indent=2)
+PY
+fi
+
+# ---- hardware access -----------------------------------------------------
+# (Live USB: a udev rule already opens radio serial ports to the live user.)
+missing=""
+if [[ -z "$LIVE" ]]; then
+  for g in dialout plugdev audio; do id -nG | grep -qw "$g" || missing+="$g,"; done
+fi
+if [[ -n "$missing" ]]; then
+  z --question --text="Your account needs to join these groups to use radio cables and SDRs:\n<b>${missing%,}</b>\n\nAdd them now? (asks for your password; log out and back in afterwards)" \
+    && pkexec usermod -aG "${missing%,}" "${USER:-$(id -un)}"
+fi
+# AX.25 port control without a password prompt (rule is installed system-wide).
+
+# ---- optional extras -----------------------------------------------------
+extras="$(z --list --checklist --width=520 --height=300 --title="Optional extras" --text="Set these up now? (You can run them later from the menu.)" \
+  --column=Do --column=id --column=What --hide-column=2 --print-column=2 --separator=' ' \
+  FALSE vara "Install VARA HF / VARA FM (needs the installers from rosmodem.wordpress.com)$([[ -n "$LIVE" && -z "$PERSIST" ]] && echo ' - lost at shutdown on a non-persistent USB')" \
+  FALSE winlink "Install Winlink Express (downloads from winlink.org + Microsoft .NET, ~20 min)$([[ -n "$LIVE" && -z "$PERSIST" ]] && echo ' - lost at shutdown on a non-persistent USB')" \
+  FALSE offline "Download offline maps, Wikipedia and medical reference" \
+  FALSE maps "Maps: open Organic Maps and download your area for offline directions" \
+  FALSE garmin "Garmin GPS maps (for a Garmin unit)" \
+  FALSE wineapps "Install VarAC, VARA Terminal or RMS Relay (needs VARA first)" \
+  FALSE fldigi "Open fldigi to run its own setup wizard")" || extras=""
+for e in $extras; do
+  case "$e" in
+    vara) lonestar-vara-setup ;;
+    winlink) lonestar-winlink-setup ;;
+    offline) lonestar-offline-pack & ;;
+    maps) lonestar-organicmaps & ;;
+    garmin) lonestar-maps & ;;
+    wineapps) lonestar-wine-apps-setup ;;
+    fldigi) fldigi & ;;
+  esac
+done
+
+z --info --width=440 --title="All set" --text="Station saved: <b>${CALLSIGN:-no callsign}</b> ${GRID}\n\nTo get on the air: Menu → <b>LoneStar Shack</b>, pick what you're operating, and go.\nWhen you close the Shack window, every radio program shuts down."

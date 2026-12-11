@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Grid Square Tool
+Comment=Maidenhead locator from lat/lon or GPS; distance and bearing
+Exec=lonestar-grid --gui
+Icon=find-location
+Terminal=false
+Categories=HamRadio;Utility;

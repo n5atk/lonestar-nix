@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="40%" r="65%"><stop offset="0" stop-color="#dc2626"/><stop offset="1" stop-color="#7f1d1d"/></radialGradient>
+  </defs>
+  <polygon points="81,10 175,10 246,81 246,175 175,246 81,246 10,175 10,81" fill="url(#bg)" stroke="#f8fafc" stroke-width="8" stroke-linejoin="round"/>
+  <polygon points="128.00,64.00 143.02,107.77 189.29,108.53 152.30,136.34 165.88,180.58 128.00,154.00 90.12,180.58 103.70,136.34 66.71,108.53 112.98,107.77" fill="#f8fafc"/>
+  <rect x="58" y="196" width="140" height="10" rx="5" fill="#f8fafc" opacity="0.85"/>
+</svg>

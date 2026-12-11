@@ -1,0 +1,6 @@
+# LoneStar *Nix: in the LIVE USB session only, let the live user open radio
+# serial ports (CAT cables, TNCs, Digirig) without joining 'dialout' and logging out.
+# Installed systems are unaffected - there, Station Setup adds you to 'dialout'.
+IMPORT{cmdline}="boot"
+ENV{boot}=="casper", SUBSYSTEM=="tty", KERNEL=="ttyUSB[0-9]*|ttyACM[0-9]*", MODE="0666"
+ENV{boot}=="live",   SUBSYSTEM=="tty", KERNEL=="ttyUSB[0-9]*|ttyACM[0-9]*", MODE="0666"

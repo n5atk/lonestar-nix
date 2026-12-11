@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=QtTermTCP
+GenericName=Packet terminal
+Comment=Packet radio terminal - connect to BBS and nodes through QtSoundModem or Direwolf (AGW port 8000)
+Exec=qttermtcp
+Icon=/usr/share/lonestar/branding/lonestar-logo.svg
+Terminal=false
+Categories=HamRadio;Network;
+Keywords=packet;terminal;bbs;node;agw;ax25;

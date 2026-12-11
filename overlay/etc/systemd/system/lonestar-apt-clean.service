@@ -1,0 +1,11 @@
+[Unit]
+Description=LoneStar: remove the install USB (cdrom) from apt sources
+Before=apt-daily.service mintupdate-automation-upgrade.service
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/lonestar-apt-clean
+
+[Install]
+WantedBy=multi-user.target

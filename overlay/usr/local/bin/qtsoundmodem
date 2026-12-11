@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Start QtSoundModem in its own settings folder (it keeps QtSoundModem.ini in the folder it starts in).
+bin=/usr/local/lib/lonestar/QtSoundModem
+[[ -x "$bin" ]] || { zenity --error --text="QtSoundModem isn't installed (the build couldn't compile or download it)." 2>/dev/null || echo "QtSoundModem not installed"; exit 1; }
+d="$HOME/.config/lonestar/qtsoundmodem"; mkdir -p "$d"; cd "$d" || exit 1
+exec "$bin" "$@"

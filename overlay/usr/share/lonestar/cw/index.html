@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LoneStar CW</title>
+<style>
+:root{--bg:#f4f1ea;--card:#fffdf8;--ink:#1d2330;--mute:#667085;--line:#ddd6c8;--accent:#b5361b;--accent2:#1d4f91;--ok:#2d7a3e;--warn:#b7791f}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#13161c;--card:#1b1f27;--ink:#e8e6df;--mute:#9aa3b2;--line:#2c323d;--accent:#ef7b5c;--accent2:#7db0f0;--ok:#6cc47e;--warn:#e0b050}}
+:root[data-theme=dark]{--bg:#13161c;--card:#1b1f27;--ink:#e8e6df;--mute:#9aa3b2;--line:#2c323d;--accent:#ef7b5c;--accent2:#7db0f0;--ok:#6cc47e;--warn:#e0b050}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--card);border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{font-size:17px;margin:0}h1 b{color:var(--accent)}
+.sp{flex:1}.chip{padding:3px 10px;border-radius:999px;border:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+button.chip{cursor:pointer;color:var(--ink);background:var(--card)}button.chip.on{background:var(--ok);color:#fff;border-color:var(--ok)}.chip.on{border-color:var(--ok);color:var(--ok)}.chip.off{color:var(--mute)}.chip.warn{border-color:var(--accent);color:var(--accent);font-weight:600}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;padding:12px;max-width:1200px;margin:0 auto}
+@media(max-width:820px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}
+.card h2{font-size:12px;letter-spacing:.6px;text-transform:uppercase;color:var(--mute);margin:0 0 8px;font-weight:600}
+input,select,button,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 8px;min-width:0}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent2);outline-offset:1px}
+button{cursor:pointer}button:hover{border-color:var(--accent2)}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
+button.stop{border-color:var(--accent);color:var(--accent)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0}
+label{display:flex;flex-direction:column;font-size:11px;color:var(--mute);gap:2px;min-width:0}
+#rx{height:240px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:20px/1.5 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
+#meter{height:10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;overflow:hidden;flex:1;min-width:80px}
+#meter i{display:block;height:100%;width:0;background:var(--ok);transition:width .15s}
+#meter.key i{background:var(--accent)}
+#tx{width:100%;height:92px;font:20px/1.4 ui-monospace,Menlo,Consolas,monospace;text-transform:uppercase;resize:vertical}
+#prev{font:13px ui-monospace,Menlo,Consolas,monospace;color:var(--mute);min-height:20px;word-break:break-word}
+.macros{display:flex;gap:6px;flex-wrap:wrap}.macros button{font-size:13px}
+.small{font-size:12px;color:var(--mute)}
+.unc{color:var(--mute);text-decoration:underline dotted;text-underline-offset:4px}
+#hints{min-height:20px;font-size:13px;margin-top:6px}#hints b{color:var(--accent)}
+#sending{min-height:20px;font-size:13px}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;z-index:99}
+#toast.show{opacity:1}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);max-width:min(640px,94vw);padding:16px;max-height:90vh;overflow:auto}
+dialog::backdrop{background:rgba(0,0,0,.45)}dialog h2{margin:0 0 10px;font-size:16px;text-transform:none;letter-spacing:0;color:var(--ink)}
+.dg{display:grid;grid-template-columns:1fr 1fr;gap:8px}.dg .w{grid-column:span 2}
+table.m{border-collapse:collapse;font:13px ui-monospace,Menlo,Consolas,monospace}table.m td{padding:2px 10px 2px 0}
+.cols{columns:3 150px;column-gap:16px}
+details{margin:6px 0}summary{cursor:pointer;font-weight:600}
+</style></head>
+<body>
+<header>
+  <h1>LoneStar <b>CW</b></h1>
+  <span class="chip off" id="rigChip">radio: not connected</span>
+  <button class="chip off" id="lisChip" title="Click to start or stop listening">Start listening</button>
+  <span class="sp"></span>
+  <button id="bTest" title="Key the radio for one second and show what happened, step by step">Test keying</button>
+  <button id="bArm" title="Transmitting stays off until you press this; it switches itself off after 10 minutes of no use">Arm transmit</button>
+  <button id="bHelp">Morse help</button>
+  <button id="bSet">Settings</button>
+</header>
+<main>
+<section class="card">
+  <h2>Receive</h2>
+  <div class="row">
+    <div id="meter" title="Signal strength at the tone"><i></i></div>
+    <span class="chip" id="spd">-- wpm</span>
+    <span class="chip" id="lock">no signal</span>
+  </div>
+  <div class="row">
+    <label>Tone (Hz)<input id="tone" type="number" min="300" max="1200" step="10" style="width:90px"></label>
+    <button id="bFind" title="Look for the strongest steady tone in the last second">Find tone</button>
+    <button id="bClear">Clear</button><button id="bCopy">Copy</button>
+    <span class="small" id="rxErr"></span>
+  </div>
+  <div id="rx" aria-live="polite"></div>
+  <div id="hints" class="small"></div>
+  <p class="small">Tune the radio until the signal's pitch matches the tone, or press <b>Find tone</b> while a signal is on. Letters shown <span class="unc">like this</span> are guesses. <b>Maybe</b> lines are suggestions from the dots and dashes, not facts. Clean, strong, steady signals decode well; weak or sloppily sent CW will not, and no decoder is perfect.</p>
+</section>
+
+<section class="card">
+  <h2>Send</h2>
+  <textarea id="tx" placeholder="Type what to send. Enter sends, Shift+Enter starts a new line." spellcheck="false"></textarea>
+  <div id="prev"></div>
+  <div class="row">
+    <button class="primary" id="bSend">Send</button>
+    <button class="stop" id="bStop">Stop</button>
+    <label style="flex-direction:row;align-items:center;gap:6px">Speed <input id="wpm" type="range" min="5" max="35" step="1" style="width:120px"> <b id="wpmv">18</b> wpm</label>
+    <span class="chip off" id="meth">practice</span>
+  </div>
+  <div id="sending" class="small"></div>
+  <div class="row">
+    <label>Their call<input id="qCall" style="width:120px;text-transform:uppercase" autocomplete="off"></label>
+    <label>Name<input id="qName" style="width:100px"></label>
+    <label>RST they sent<input id="qRst" style="width:70px"></label>
+    <button id="bLog" title="Save this contact in LoneStar Log with the radio's frequency">Log QSO</button>
+  </div>
+  <div class="small">Quick text (fills the box; you press Send):</div>
+  <div class="macros" id="macros"></div>
+</section>
+</main>
+
+<dialog id="dSet"><h2>Settings</h2>
+<div class="dg">
+  <label class="w">How to send
+    <select id="sMethod">
+      <option value="practice">Practice - hear it on the speakers, nothing is transmitted</option>
+      <option value="rig">Radio keyer (recommended) - the radio sends it, started through Hamlib</option>
+      <option value="serial">DTR/RTS line - keys the radio from a USB serial port</option>
+      <option value="audio">Sound card tone - for SSB mode, with PTT from Hamlib</option>
+    </select></label>
+  <div class="small w" id="mHelp"></div>
+  <label>My callsign<input id="sCall" style="text-transform:uppercase"></label>
+  <label>My name<input id="sName"></label>
+  <label>My QTH<input id="sQth"></label>
+  <label>Default RST<input id="sRst"></label>
+  <label>Speed to decode<select id="sDec"><option value="auto">Auto (follows the sender)</option></select></label>
+  <label>Tone pitch (Hz)<input id="sTone" type="number" min="300" max="1200"></label>
+  <label>Filter width<select id="sFilt"><option value="narrow">Narrow - slow sending (under 15 wpm), crowded band</option><option value="normal">Normal</option><option value="wide">Wide - fast sending, drifting signals</option></select></label>
+  <label style="flex-direction:row;align-items:center;gap:6px" class="w"><input type="checkbox" id="sFollow"> follow a signal that drifts in pitch</label>
+  <label style="flex-direction:row;align-items:center;gap:6px" class="w"><input type="checkbox" id="sHelp"> word help: suggest likely words and callsigns for letters it is unsure about</label>
+  <label>Radio control host<input id="sHost"></label>
+  <label>Radio control port<input id="sPort" type="number"></label>
+  <label>Serial port (DTR/RTS)<input id="sSer" placeholder="/dev/ttyUSB1"></label>
+  <label>Line<select id="sLine"><option>DTR</option><option>RTS</option></select></label>
+  <label>Audio input (receive)<select id="sIn"><option value="">System default</option></select></label>
+  <label>Audio output (practice / sound card tone)<select id="sOut"><option value="">System default</option></select></label>
+  <label>PTT lead time (ms, sound card tone)<input id="sLead" type="number"></label>
+  <label>Theme<select id="sTheme"><option value="auto">Auto (follow the system)</option><option value="dark">Dark</option><option value="light">Light</option></select></label>
+  <label style="flex-direction:row;align-items:center;gap:6px" class="w"><input type="checkbox" id="sAuto"> start listening when LoneStar CW opens</label>
+</div>
+<details><summary>Radio set-up notes (Yaesu, Icom, Kenwood)</summary>
+<p class="small"><b>Radio keyer.</b> Put the radio in CW mode (the button below does it through Hamlib), turn on its break-in (BK-IN / semi break-in) so it transmits when it has something to send, and keep the speed knob out of the way: LoneStar sets the speed itself. Hamlib's CW sending depends on your radio model; Yaesu (FTDX10, FT-891, FT-710, FTDX101...), many Icom (CI-V) and many Kenwood rigs have it, but if the radio refuses, use the next method.</p>
+<p class="small"><b>DTR/RTS.</b> Needs a menu setting in the radio: Yaesu <i>PC KEYING</i> = DTR or RTS (FTDX10: CAT-2 / CW menu; FT-891: menu for PC keying), Icom <i>USB Keying (CW)</i> = DTR or RTS, Kenwood <i>PC keying</i> = DTR/RTS. Use a port that is <b>not</b> used for PTT. Radios with one USB port for both CAT and keying work best with the radio keyer method above.</p>
+<p class="small"><b>Sound card tone.</b> The radio must be in <b>USB</b> (not CW) with its data/USB audio input selected. Your transmitted pitch = dial frequency + the tone, so set the dial 700 Hz lower than the frequency you want. Keep the audio level low enough that the ALC does not move; a distorted tone is wide and unfriendly.</p>
+</details>
+<div class="row"><button id="bSetCw">Set the radio to CW mode</button><span class="sp"></span><button id="sCancel">Cancel</button><button class="primary" id="sSave">Save</button></div>
+</dialog>
+
+<dialog id="dHelp"><h2>Morse help</h2>
+<details open><summary>How a CW contact goes</summary>
+<p class="small">1. Listen. Tune until you hear a steady tone, and watch the Receive box.<br>
+2. <b>CQ</b> means "anyone, please call". A call looks like <b>CQ CQ CQ DE W5XYZ W5XYZ K</b> (DE = from, K = go ahead).<br>
+3. To answer, send their call once, then yours twice: <b>W5XYZ DE K5ABC K5ABC K</b>.<br>
+4. They reply with your call and a signal report: <b>K5ABC DE W5XYZ UR 599 599 NAME BOB BOB QTH TEXAS TEXAS K</b>. In CW, <b>5NN</b> is a short form of 599.<br>
+5. Send yours back the same way, then <b>TU 73</b> to say thanks and best wishes, and <b>SK</b> or <b>EE</b> when you are finished.</p></details>
+<details><summary>Common abbreviations</summary><div class="cols small">
+<b>CQ</b> calling anyone<br><b>DE</b> from<br><b>K</b> go ahead<br><b>KN</b> go ahead, only you<br><b>AR</b> end of message<br><b>SK</b> end of contact<br><b>BK</b> break<br><b>R</b> received OK<br><b>AGN</b> again<br><b>PSE</b> please<br><b>TU</b> thank you<br><b>73</b> best wishes<br><b>UR</b> your<br><b>RST</b> signal report<br><b>5NN</b> 599<br><b>NAME</b> operator name<br><b>QTH</b> location<br><b>RIG</b> radio<br><b>ANT</b> antenna<br><b>WX</b> weather<br><b>HW?</b> how copy?<br><b>FB</b> fine business (good)<br><b>OM</b> old man (friend)<br>
+<b>QRL?</b> is the frequency busy?<br><b>QRZ?</b> who is calling me?<br><b>QRS</b> send slower<br><b>QRQ</b> send faster<br><b>QSB</b> fading<br><b>QRM</b> interference<br><b>QRN</b> static<br><b>QSY</b> change frequency<br><b>QTH?</b> your location?<br><b>QSL</b> I confirm</div></details>
+<details><summary>The alphabet</summary><div class="cols"><table class="m" id="alpha"></table></div></details>
+<div class="row"><span class="sp"></span><button id="hClose">Close</button></div></dialog>
+<dialog id="dTest"><h2>Keying test</h2><pre id="tOut" style="white-space:pre-wrap;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:0"></pre><div class="row"><span class="sp"></span><button id="tClose">Close</button></div></dialog>
+<div id="toast"></div>
+<script>
+const $=id=>document.getElementById(id);
+const MORSE={A:".-",B:"-...",C:"-.-.",D:"-..",E:".",F:"..-.",G:"--.",H:"....",I:"..",J:".---",K:"-.-",L:".-..",M:"--",N:"-.",O:"---",P:".--.",Q:"--.-",R:".-.",S:"...",T:"-",U:"..-",V:"...-",W:".--",X:"-..-",Y:"-.--",Z:"--..",0:"-----",1:".----",2:"..---",3:"...--",4:"....-",5:".....",6:"-....",7:"--...",8:"---..",9:"----.",".":".-.-.-",",":"--..--","?":"..--..","/":"-..-.","=":"-...-","+":".-.-.","-":"-....-"};
+$("alpha").innerHTML=Object.entries(MORSE).map(([k,v])=>`<tr><td><b>${k}</b></td><td>${v.replace(/\./g,"·").replace(/-/g,"–")}</td></tr>`).join("");
+let S=null,seq=0,armed=false,armLeft=0,rxText="";
+const api=async p=>(await fetch(p)).json();
+const post=async(p,b)=>{const r=await fetch(p,{method:"POST",headers:{"Content-Type":"application/json","X-LSL":"1"},body:JSON.stringify(b||{})});return r.json()};
+function toast(m){const t=$("toast");t.textContent=m;t.classList.add("show");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("show"),3500)}
+function applyTheme(t){if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);else document.documentElement.removeAttribute("data-theme")}
+const METH={practice:"practice (no transmit)",rig:"radio keyer",serial:"DTR/RTS keying",audio:"sound card tone"};
+const HELP={practice:"Plays a sidetone on your speakers so you can learn how it sounds. Nothing is sent to the radio.",rig:"The radio's own keyer sends the text, so the timing is the radio's. Needs rigctld running (start the radio from the Shack) and the radio in CW mode.",serial:"LoneStar raises and lowers the DTR or RTS line itself. Needs the radio's PC KEYING / USB KEYING menu set to match, and a port that is not used for PTT.",audio:"A clean tone goes into the radio's audio input and Hamlib keys PTT. Use USB mode, not CW; the radio will transmit on the dial frequency plus the tone."};
+async function state(){S=await api("/api/state");applyTheme(S.settings.theme);armed=S.armed;armLeft=S.arm_left;
+  $("wpm").value=S.settings.wpm;$("wpmv").textContent=S.settings.wpm;$("tone").value=S.settings.tone;
+  const m=S.settings.method;$("meth").textContent=METH[m];$("meth").className="chip "+(m==="practice"?"off":"warn");
+  if(!$("qRst").value)$("qRst").value=S.settings.rst;drawMacros();showArm()}
+function showArm(){const b=$("bArm");if(armed){b.textContent="Armed "+Math.floor(armLeft/60)+":"+String(armLeft%60).padStart(2,"0")+" - click to disarm";b.className="primary"}else{b.textContent="Arm transmit";b.className=""}}
+$("bArm").onclick=async()=>{const r=await post("/api/arm",{on:!armed});armed=r.armed;armLeft=armed?600:0;showArm();toast(armed?"Transmit is armed for 10 minutes of use.":"Transmit disarmed.")};
+function mc(){const s=S.settings;return {MYCALL:s.my_call||"MYCALL",CALL:($("qCall").value||"CALL").toUpperCase(),NAME:s.name||"",QTH:s.qth||"",RST:($("qRst").value||s.rst||"599").replace(/9/g,"9"),THEIRNAME:$("qName").value.toUpperCase()}}
+const MACROS=[["CQ","CQ CQ CQ DE {MYCALL} {MYCALL} {MYCALL} K"],["CQ TEST","CQ TEST DE {MYCALL} {MYCALL} TEST"],["Answer a CQ","{CALL} DE {MYCALL} {MYCALL} K"],["Report","{CALL} DE {MYCALL} UR RST {RST} {RST} NAME {NAME} {NAME} QTH {QTH} {QTH} HW? <AR> {CALL} DE {MYCALL} K"],["73","TU 73 {CALL} DE {MYCALL} <SK>"],["AGN?","AGN? PSE"],["QRZ?","QRZ? DE {MYCALL}"],["QRL?","QRL?"],["QRS","QRS PSE"],["R","R"],["?","?"],["Thanks","TU {THEIRNAME}"]];
+function drawMacros(){if(!S)return;$("macros").innerHTML="";for(const [n,t] of MACROS){const b=document.createElement("button");b.textContent=n;b.onclick=()=>{const m=mc();const x=t.replace(/\{(\w+)\}/g,(_,k)=>m[k]??"").replace(/\s+/g," ").trim();const cur=$("tx").value;$("tx").value=(cur&&!/\s$/.test(cur)?cur+" ":cur)+x;prev();$("tx").focus()};$("macros").appendChild(b)}}
+let pv=0;function prev(){clearTimeout(pv);pv=setTimeout(async()=>{const t=$("tx").value.trim();if(!t){$("prev").textContent="";return}const r=await api("/api/morse?text="+encodeURIComponent(t));$("prev").textContent=r.morse.replace(/\./g,"·").replace(/-/g,"–")+"   ("+r.seconds+" s)"},200)}
+$("tx").oninput=prev;
+async function send(){const t=$("tx").value.trim();if(!t)return;const r=await post("/api/send",{text:t});if(r.error)return toast(r.error);$("tx").value="";prev()}
+$("bSend").onclick=send;
+$("tx").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send()}if(e.key==="Escape")post("/api/stop")};
+$("bStop").onclick=async()=>{await post("/api/stop");toast("Stopped")};
+$("wpm").oninput=()=>{$("wpmv").textContent=$("wpm").value};
+$("wpm").onchange=async()=>{await post("/api/settings",{wpm:+$("wpm").value})};
+$("tone").onchange=async()=>{const r=await post("/api/settings",{tone:+$("tone").value});if(r.error)toast(r.error);else state()};
+$("bFind").onclick=async()=>{const r=await post("/api/find-tone");if(r.tone){$("tone").value=r.tone;toast("Tone set to "+r.tone+" Hz")}else toast("No steady tone found. Wait for a signal and try again.")};
+$("bClear").onclick=async()=>{await post("/api/clear");rxText="";$("rx").textContent="";$("hints").textContent=""};
+$("bCopy").onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(plain(rxText)).then(()=>toast("Copied"))};
+$("lisChip").onclick=async()=>{const on=!(S&&S.listening);const r=await post("/api/listen",{on});if(r.err)toast(r.err);else if(on&&!r.listening)toast("Could not start listening.");state()};
+const esc=t=>t.replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+function render(t){return esc(t).replace(/\x01(&lt;[A-Z]+&gt;|.)/g,(_,c)=>'<span class="unc">'+c+"</span>")}
+function plain(t){return t.replace(/\x01/g,"")}
+function findCall(){const m=[...plain(rxText).matchAll(/\bDE ([A-Z0-9]{1,3}[0-9][A-Z0-9]{0,3}[A-Z](?:\/[A-Z0-9]+)?)\b/g)];if(m.length&&document.activeElement!==$("qCall")){const c=m[m.length-1][1];if(c!==$("qCall").value&&c!==(S&&S.settings.my_call))$("qCall").value=c}}
+$("bLog").onclick=async()=>{const r=await post("/api/log",{call:$("qCall").value,name:$("qName").value,rst_rcvd:$("qRst").value});if(r.error)return toast(r.error);toast("Logged "+$("qCall").value.toUpperCase()+(r.freq?" on "+r.freq+" MHz":""));$("qCall").value="";$("qName").value=""};
+async function poll(){try{const r=await api("/api/rx?since="+seq);
+  if(r.text){rxText=(rxText+r.text).slice(-20000);const el=$("rx");const bot=el.scrollTop+el.clientHeight>=el.scrollHeight-30;el.innerHTML=render(rxText);if(bot)el.scrollTop=el.scrollHeight;findCall()}
+  $("hints").innerHTML=(r.hints||[]).map(h=>"<b>"+esc(h.seen)+"</b> maybe "+h.maybe.map(esc).join(" or ")).join(" &nbsp;|&nbsp; ");
+  seq=r.seq;const st=r.status;const lvl=st.peak>0?Math.min(1,st.mag/st.peak):0;
+  $("meter").firstElementChild.style.width=(st.locked?Math.round(lvl*100):0)+"%";$("meter").className=st.key?"key":"";
+  $("spd").textContent=(st.locked?st.wpm:"--")+" wpm"+(st.fixed?" (fixed)":"")+(st.locked&&st.tone!==st.base?" · "+st.tone+" Hz":"");
+  $("lock").textContent=!r.listening?"not listening":st.locked?"signal":"no signal";$("lock").className="chip "+(r.listening&&st.locked?"on":"off");
+  const lc=$("lisChip");lc.textContent=r.listening?"Listening - click to stop":"Start listening";lc.className="chip "+(r.listening?"on":"off");if(S)S.listening=r.listening;
+  $("rxErr").textContent=r.err||"";
+  const t=r.tx;if(t.err&&t.err!==poll.lastErr)toast("Could not send: "+t.err);poll.lastErr=t.err;$("sending").textContent=t.err?("Could not send: "+t.err):t.busy?("Sending: "+t.text+(t.queue?" (+"+t.queue+" waiting)":"")):"";
+  if(armed&&!r.armed){armed=false;showArm()}
+}catch(e){}}
+async function rig(){try{const r=await api("/api/rig");const c=$("rigChip");if(r.ok){c.textContent=(r.freq_hz/1e6).toFixed(5)+" MHz "+r.rig_mode;c.className="chip on"}else{c.textContent="radio: "+(r.err.includes("rigctld")?"not connected":"no answer");c.className="chip off"}}catch(e){}}
+setInterval(poll,400);setInterval(rig,2500);setInterval(()=>{if(armed&&armLeft>0){armLeft--;showArm()}},1000);
+function nice(n){let t=n.replace(/^alsa_(input|output)\./,"").replace(/\.(analog|iec958|multichannel|pro)[-\w]*$/,"").replace(/^(usb|pci)-/,"").replace(/_/g," ");if(/codec/i.test(t))t+="  <- radio";return t}
+async function devs(){const d=await api("/api/devices");for(const [id,list] of [["sIn",d.sources],["sOut",d.sinks]]){const el=$(id);el.length=1;for(const n of list){const o=document.createElement("option");o.value=n;o.textContent=nice(n);o.title=n;el.appendChild(o)}}}
+const dec=$("sDec");for(let w=8;w<=40;w+=2){const o=document.createElement("option");o.value=w;o.textContent=w+" wpm (fixed)";dec.appendChild(o)}
+$("sMethod").onchange=()=>{$("mHelp").textContent=HELP[$("sMethod").value]};
+$("bSet").onclick=async()=>{await devs();const s=S.settings;$("sMethod").value=s.method;$("mHelp").textContent=HELP[s.method];$("sCall").value=s.my_call;$("sName").value=s.name;$("sQth").value=s.qth;$("sRst").value=s.rst;
+  $("sDec").value=String(s.decode_wpm);$("sTone").value=s.tone;$("sFilt").value=s.filter||"normal";$("sFollow").checked=s.follow_tone!==false;$("sHelp").checked=s.word_help!==false;$("sHost").value=s.rig_host;$("sPort").value=s.rig_port;$("sSer").value=s.serial_port;$("sLine").value=s.serial_line;
+  const pick=(id,v)=>{const el=$(id);if(v&&![...el.options].some(o=>o.value===v)){const o=document.createElement("option");o.value=v;o.textContent=v;el.appendChild(o)}el.value=v};
+  pick("sIn",s.audio_in);pick("sOut",s.audio_out);$("sLead").value=s.ptt_lead_ms;$("sTheme").value=s.theme||"auto";$("sAuto").checked=s.autolisten;$("dSet").showModal()};
+$("sCancel").onclick=()=>$("dSet").close();
+$("sSave").onclick=async()=>{const r=await post("/api/settings",{method:$("sMethod").value,my_call:$("sCall").value,name:$("sName").value,qth:$("sQth").value,rst:$("sRst").value,decode_wpm:$("sDec").value,tone:+$("sTone").value,filter:$("sFilt").value,follow_tone:$("sFollow").checked,word_help:$("sHelp").checked,rig_host:$("sHost").value,rig_port:+$("sPort").value,serial_port:$("sSer").value,serial_line:$("sLine").value,audio_in:$("sIn").value,audio_out:$("sOut").value,ptt_lead_ms:+$("sLead").value,theme:$("sTheme").value,autolisten:$("sAuto").checked});
+  if(r.error)return toast(r.error);$("dSet").close();toast("Saved");await state();if(S.listening)await post("/api/listen",{on:true})};
+$("bSetCw").onclick=async()=>{const r=await post("/api/set-cw");toast(r.error||(r.ok?"Radio set to CW mode.":"The radio did not accept that ("+(r.reply||"no reply")+")."))};
+$("bTest").onclick=async()=>{$("tOut").textContent="Testing... (the radio may transmit for about a second: use a dummy load or low power)";$("dTest").showModal();const r=await post("/api/test-key");$("tOut").textContent=r.error?r.error:(r.lines||[]).join("\n")};
+$("tClose").onclick=()=>$("dTest").close();
+$("bHelp").onclick=()=>$("dHelp").showModal();$("hClose").onclick=()=>$("dHelp").close();
+state().then(()=>{let seen=0;try{seen=localStorage.getItem("lscw-seen")}catch(e){}if(!S.settings.my_call&&!seen){try{localStorage.setItem("lscw-seen","1")}catch(e){}$("bSet").click()}});rig();
+</script></body></html>

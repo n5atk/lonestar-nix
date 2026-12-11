@@ -1,0 +1,2 @@
+# Let radio users bring the Direwolf AX.25 port up/down without a password.
+%dialout ALL=(root) NOPASSWD: /usr/local/bin/lonestar-ax25 up, /usr/local/bin/lonestar-ax25 tnc, /usr/local/bin/lonestar-ax25 down, /usr/local/bin/lonestar-ax25 status

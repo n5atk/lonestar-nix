@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# lonestar-vara-setup - install VARA HF and/or VARA FM into a dedicated 32-bit Wine prefix.
+# VARA is proprietary software by EA5HVK; download the setup .zip files yourself from
+# https://rosmodem.wordpress.com/ and point this tool at them.
+set -uo pipefail
+export WINEPREFIX="$HOME/.wine-vara" WINEARCH=win32 WINEDEBUG=-all
+z() { zenity "$@" 2>/dev/null; }
+command -v wine >/dev/null || { z --error --text="Wine is not installed on this system."; exit 1; }
+
+z --info --width=460 --title="VARA setup" --text="VARA HF and VARA FM are made by EA5HVK and can't be shipped inside LoneStar *Nix.\n\n1. Download <b>VARA HF</b> and/or <b>VARA FM</b> setup .zip files from rosmodem.wordpress.com\n2. Click OK and select the .zip files.\n\nThe free version works (with a speed limit); a license key unlocks full speed." || exit 0
+files="$(z --file-selection --multiple --separator='|' --title='Select VARA setup .zip or .exe files' --file-filter='VARA setup | *.zip *.exe')" || exit 0
+
+(
+echo "10"; echo "# Creating 32-bit Wine prefix..."
+[[ -d "$WINEPREFIX" ]] || wineboot -i >/dev/null 2>&1
+echo "30"; echo "# Installing Visual Basic 6 runtime and PDH (takes a few minutes)..."
+winetricks -q vb6run pdh_nt4 >/dev/null 2>&1
+winetricks -q sound=alsa >/dev/null 2>&1
+echo "60"; echo "# Running VARA installers..."
+work="$(mktemp -d)"
+IFS='|' read -ra list <<<"$files"
+for f in "${list[@]}"; do
+  case "$f" in
+    *.zip) unzip -oq "$f" -d "$work/$(basename "$f" .zip)";;
+    *.exe) cp "$f" "$work/";;
+  esac
+done
+find "$work" -iname '*setup*.exe' -print0 | while IFS= read -r -d '' exe; do
+  echo "# Installing $(basename "$exe") - follow its window..."
+  wine "$exe" >/dev/null 2>&1
+done
+rm -rf "$work"
+lonestar-wine-comports >/dev/null 2>&1   # COM1 = radio CAT, COM2 = PTT
+echo "100"; echo "# Done"
+) | z --progress --title="VARA setup" --auto-close --width=460 --percentage=0
+
+msg=""
+[[ -f "$WINEPREFIX/drive_c/VARA/VARA.exe" ]] && msg+="VARA HF installed\n"
+[[ -f "$WINEPREFIX/drive_c/VARA FM/VARAFM.exe" ]] && msg+="VARA FM installed\n"
+[[ -n "$msg" ]] || msg="No VARA program was found after install. Check that you picked the VARA setup files."
+z --info --title="VARA setup" --text="$msg\nStart VARA from <b>LoneStar Shack</b> so it shuts down cleanly with everything else.\n\nIn VARA:\n• Settings > SoundCard: the radio's USB sound card (USB Audio CODEC / USB PnP Sound Device)\n• Settings > PTT: <b>CAT</b> on <b>COM1</b> (pick your radio), or <b>RTS</b> on <b>COM2</b> for a Digirig / Yaesu Standard port, or VOX\n\nCOM1 = your radio's CAT port and COM2 = its PTT port, found automatically each time the Shack starts."

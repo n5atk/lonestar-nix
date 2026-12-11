@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Install VarAC / VARA Terminal / RMS Relay
+GenericName=Add VARA programs
+Comment=Install VarAC, VARA Terminal or RMS Relay into the VARA Wine setup
+Exec=lonestar-wine-apps-setup
+Icon=/usr/share/lonestar/branding/lonestar-logo.svg
+Terminal=false
+Categories=HamRadio;Network;
+Keywords=varac;vara;terminal;rms;relay;wine;install;

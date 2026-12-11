@@ -1,0 +1,2 @@
+// After any package change, put the LoneStar *Nix name back if an update restored "Linux Mint".
+DPkg::Post-Invoke { "[ -x /usr/local/sbin/lonestar-rebrand ] && /usr/local/sbin/lonestar-rebrand >/dev/null 2>&1 || true"; };

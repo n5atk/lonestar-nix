@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Data2G HF Modem
+GenericName=Open-source HF data modem
+Comment=Fast, free HF modem that works like VARA HF (Pat, VarAC, Ragtime). Starts through LoneStar Shack
+Exec=lonestar-shack
+Icon=/usr/share/lonestar/branding/lonestar-logo.svg
+Terminal=false
+Categories=HamRadio;Network;
+Keywords=data2g;modem;hf;vara;winlink;pat;ragtime;

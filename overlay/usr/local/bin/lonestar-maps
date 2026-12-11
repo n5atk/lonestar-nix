@@ -1,0 +1,153 @@
+#!/usr/bin/env bash
+# lonestar-maps - offline navigation maps for Garmin GPS units AND QMapShack.
+# QMapShack reads the same Garmin .img files the GPS units use, so one download
+# serves both. (QMapShack can't open Mapsforge .map files directly, so none here.)
+#
+# Sources (all built from OpenStreetMap data):
+#   Userbeam   https://www.userbeam.de          Garmin gmapsupp.img per state/region, weekly, ODbL
+#   GMapTool   https://www.gmaptool.eu          "USA OSM Auto" routable car-navigation maps,
+#                                               8 US regions, monthly, CC BY-NC 4.0 (personal use)
+#
+#   lonestar-maps            menu
+#   lonestar-maps --copy     copy downloaded Garmin maps to a connected Garmin / SD card
+#   lonestar-maps --texas    download the Texas map straight away (used by Offline Pack)
+set -uo pipefail
+DEST="${LONESTAR_OFFLINE_DIR:-$HOME/Offline}/maps"
+GARMIN_DIR="$DEST/garmin"
+mkdir -p "$GARMIN_DIR"
+ICON=/usr/share/lonestar/branding/lonestar-logo.svg
+UA="Mozilla/5.0 (X11; Linux x86_64) LoneStar-Nix"
+z() { zenity --window-icon="$ICON" "$@" 2>/dev/null; }
+page() { curl -fsSL -A "$UA" --connect-timeout 20 "$1"; }
+free_gb() { df -BG --output=avail "$1" | tail -1 | tr -dc '0-9'; }
+
+need_net() {
+  curl -fsI -A "$UA" --connect-timeout 10 https://www.userbeam.de >/dev/null 2>&1 \
+    || { z --error --text="No internet connection. Map downloads need internet (once)."; exit 1; }
+}
+
+# download <url> <dest-file> <label> : resumable, progress shown in zenity
+download() {
+  local url="$1" out="$2" label="$3"
+  ( wget -c -U "$UA" --progress=dot:giga -O "$out" "$url" 2>&1 \
+      | stdbuf -oL grep -oE '[0-9]+%' | stdbuf -oL tr -d '%' ) \
+    | z --progress --title="Downloading" --text="$label" --width=480 --auto-close --percentage=0
+  [[ -s "$out" ]]
+}
+
+# ---------------------------------------------------------------- Userbeam
+userbeam() {
+  local list rows=() slug name sel p url md5 f
+  list="$(page https://www.userbeam.de/ | grep -oE '/osm/maps/north-america/[a-z0-9-]+/' | sort -u)"
+  [[ -n "$list" ]] || { z --error --text="Couldn't read the Userbeam map list. Opening the site instead."; xdg-open https://www.userbeam.de/; return; }
+  for p in $list; do
+    slug="$(basename "$p")"; name="$(sed 's/-/ /g; s/\b\(.\)/\u\1/g; s/\bUs\b/US/' <<<"$slug")"
+    rows+=("$([[ $slug == texas ]] && echo TRUE || echo FALSE)" "$p" "$name")
+  done
+  sel="$(z --list --checklist --width=520 --height=480 --title="Garmin maps - Userbeam (OSM, weekly)" \
+    --text="Ready-to-use <b>gmapsupp.img</b> files for Garmin handhelds and car units.\nFree, OpenStreetMap data (ODbL). Free space here: $(free_gb "$DEST") GB" \
+    --column=Get --column=path --column=Map --hide-column=2 --print-column=2 --separator=' ' "${rows[@]}")" || return
+  for p in $sel; do userbeam_get "$p"; done
+  done_msg
+}
+userbeam_get() {   # userbeam_get /osm/maps/north-america/<slug>/
+  local p="$1" html f url md5
+  html="$(page "https://www.userbeam.de$p")"
+    f="$(grep -oE '[a-z0-9_-]+_gmapsupp\.img' <<<"$html" | head -1)"
+    [[ -n "$f" ]] || { z --warning --text="No Garmin file found on https://www.userbeam.de$p"; return 1; }
+    url="https://www.userbeam.de$p$f"
+    md5="$(grep -oiE 'md5[^0-9a-f]{0,60}[0-9a-f]{32}' <<<"$html" | grep -oiE '[0-9a-f]{32}' | head -1)"
+    download "$url" "$GARMIN_DIR/$f" "Userbeam: $f" || { z --error --text="Download failed: $f"; return 1; }
+    if [[ -n "$md5" ]]; then
+      if [[ "$(md5sum "$GARMIN_DIR/$f" | cut -d' ' -f1)" == "$md5" ]]; then echo "$f checksum OK"
+      else z --warning --text="$f downloaded but its checksum doesn't match the website.\nDelete it and download again."; fi
+    fi
+}
+
+# ---------------------------------------------------------------- GMapTool USA OSM Auto
+gmaptool() {
+  local html links rows=() l name sel f
+  html="$(page https://www.gmaptool.eu/en/content/usa-osm-auto)"
+  links="$(grep -oE 'https?://(www\.)?gmaptool\.eu/sites/default/files/download/USAuto[A-Za-z]+-[0-9]{4}-[0-9]{2}\.7z' <<<"$html" | sort -u)"
+  [[ -n "$links" ]] || { z --error --text="Couldn't read GMapTool's download list. Opening the page instead."; xdg-open https://www.gmaptool.eu/en/content/usa-osm-auto; return; }
+  for l in $links; do
+    name="$(basename "$l" .7z | sed -E 's/^USAuto//; s/-([0-9]{4})-([0-9]{2})$/  (\1-\2)/; s/([a-z])([A-Z])/\1 \2/g')"
+    rows+=("$([[ $l == *SouthCentral* ]] && echo TRUE || echo FALSE)" "$l" "$name")
+  done
+  z --info --width=500 --title="GMapTool USA OSM Auto" --text="Routable <b>car navigation</b> maps for Garmin nüvi / Drive units.\n\n<b>South Central</b> = Texas, Oklahoma, Arkansas, Louisiana.\nRegions: Midwest 1.3 GB · Mountain 0.6 GB · Northeast 0.8 GB · Pacific 0.7 GB · South Atlantic 1.1 GB · South Central 0.9 GB.\n\nLicense: CC BY-NC 4.0 - free for personal, non-commercial use." || return
+  sel="$(z --list --checklist --width=480 --height=420 --title="GMapTool USA OSM Auto - regions" \
+    --text="Free space here: $(free_gb "$DEST") GB" --column=Get --column=url --column=Region --hide-column=2 --print-column=2 --separator=' ' "${rows[@]}")" || return
+  for l in $sel; do
+    f="$(basename "$l")"
+    download "$l" "$GARMIN_DIR/$f" "GMapTool: $f" || { z --error --text="Download failed: $f"; continue; }
+    mkdir -p "$GARMIN_DIR/${f%.7z}"
+    7z x -y -o"$GARMIN_DIR/${f%.7z}" "$GARMIN_DIR/$f" >/dev/null && rm -f "$GARMIN_DIR/$f" \
+      || z --warning --text="Couldn't unpack $f (is p7zip installed?)"
+  done
+  done_msg
+}
+
+# ---------------------------------------------------------------- copy to Garmin
+copy_to_garmin() {
+  local imgs=() rows=() f mounts=() m sel_files sel_mount label dest need have
+  while IFS= read -r -d '' f; do imgs+=("$f"); done < <(find "$GARMIN_DIR" -name '*.img' -print0 2>/dev/null)
+  [[ ${#imgs[@]} -gt 0 ]] || { z --info --text="No Garmin maps downloaded yet."; return; }
+  for f in "${imgs[@]}"; do rows+=(FALSE "$f" "${f#$GARMIN_DIR/}" "$(du -h "$f" | cut -f1)"); done
+  sel_files="$(z --list --checklist --width=620 --height=420 --title="Copy to Garmin - maps" \
+    --column=Copy --column=path --column=Map --column=Size --hide-column=2 --print-column=2 --separator='|' "${rows[@]}")" || return
+  [[ -n "$sel_files" ]] || return
+
+  rows=()
+  while read -r m; do
+    [[ -d "$m" ]] || continue
+    label="$(basename "$m")"
+    [[ -d "$m/Garmin" || -f "$m/Garmin/GarminDevice.xml" || "$label" == GARMIN ]] && label="$label  (Garmin device)"
+    rows+=("$m" "$label" "$(free_gb "$m") GB free")
+  done < <(findmnt -rn -o TARGET | grep -E "^/media/$USER/|^/run/media/$USER/" | sed 's/\\x20/ /g')
+  [[ ${#rows[@]} -gt 0 ]] || { z --error --text="No Garmin or SD card found.\n\nConnect the Garmin by USB (choose 'mass storage' on the unit if asked), or insert its SD card, then try again."; return; }
+  sel_mount="$(z --list --width=560 --height=320 --title="Copy to Garmin - where?" --text="Pick the Garmin or its SD card." \
+    --column=path --column=Drive --column=Space --hide-column=1 --print-column=1 "${rows[@]}")" || return
+
+  need=0; IFS='|' read -ra files <<<"$sel_files"
+  for f in "${files[@]}"; do need=$((need + $(du -BG "$f" | cut -f1 | tr -dc 0-9))); done
+  have="$(free_gb "$sel_mount")"
+  (( need <= have )) || { z --error --text="Not enough space: need about ${need} GB, the drive has ${have} GB free."; return; }
+
+  for f in "${files[@]}"; do
+    if [[ "$f" == */USAuto* ]]; then dest="$sel_mount/Map"          # GMapTool: \Map folder (nüvi / SD)
+    else dest="$sel_mount/Garmin"; fi                                # Userbeam: \Garmin folder
+    mkdir -p "$dest"
+    cp -v "$f" "$dest/" | z --progress --pulsate --auto-close --text="Copying $(basename "$f")..." --width=420
+  done
+  sync
+  z --info --width=460 --text="Copied. <b>Eject the drive</b> before unplugging (Files → eject icon).\n\nOlder Garmin units only read a file named exactly <b>gmapsupp.img</b> in the Garmin folder: rename it on the card if your unit doesn't show the map. Newer units accept any *.img name.\nTurn the map on in the unit: Setup → Map → Map Info / Select Map."
+}
+
+done_msg() {
+  z --info --width=500 --title="Maps ready" --text="Maps are in <b>$GARMIN_DIR</b>.
+
+• <b>Garmin GPS:</b> Navigation Maps → <i>Copy downloaded maps to a Garmin</i>
+• <b>QMapShack on this PC:</b> File → Setup Map Paths → add
+   $GARMIN_DIR
+  then tick the map in the Maps panel (first time only).
+  The same file works on the GPS and in QMapShack."
+}
+
+# ---------------------------------------------------------------- main menu
+[[ "${1:-}" == --copy ]] && { copy_to_garmin; exit 0; }
+[[ "${1:-}" == --texas ]] && { need_net; userbeam_get /osm/maps/north-america/texas/ && done_msg; exit 0; }
+while :; do
+  choice="$(z --list --width=600 --height=380 --title="LoneStar Navigation Maps" --text="Offline OpenStreetMap maps. Each map works on a Garmin GPS <b>and</b> in QMapShack on this PC.\nSaved in: $DEST   (free: $(free_gb "$DEST") GB)" \
+    --column=id --column=What --column=Size --hide-column=1 --print-column=1 \
+    userbeam "Map by state/region - Garmin + QMapShack (Userbeam, Texas 563 MB, weekly)" "per state" \
+    gmaptool "USA routable car navigation - Garmin + QMapShack (GMapTool, 8 regions)" "0.6-1.3 GB each" \
+    copy "Copy downloaded maps to a Garmin / SD card" "" \
+    qmapshack "Open QMapShack" "" \
+    --ok-label="Go" --cancel-label="Close")" || exit 0
+  case "$choice" in
+    userbeam) need_net; userbeam ;;
+    gmaptool) need_net; gmaptool ;;
+    copy) copy_to_garmin ;;
+    qmapshack) (qmapshack >/dev/null 2>&1 &) ;;
+  esac
+done

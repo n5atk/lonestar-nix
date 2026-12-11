@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=LoneStar Desktop Panel
+Comment=UTC clock, station and shack status
+Exec=lonestar-conky
+X-GNOME-Autostart-Delay=8

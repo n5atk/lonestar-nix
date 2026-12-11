@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LoneStar Log</title>
+<style>
+:root{--bg:#f4f1ea;--card:#fffdf8;--ink:#1d2330;--mute:#667085;--line:#ddd6c8;--accent:#b5361b;--accent2:#1d4f91;--ok:#2d7a3e;--ocean:#bcd6e8;--land:#e7dcbc;--coast:#7d735a;--grid:rgba(0,0,0,.08);--path:#d2461f;--dot:#1d4f91}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#13161c;--card:#1b1f27;--ink:#e8e6df;--mute:#9aa3b2;--line:#2c323d;--accent:#ef7b5c;--accent2:#7db0f0;--ok:#6cc47e;--ocean:#0e2336;--land:#3f6148;--coast:#86b494;--grid:rgba(255,255,255,.07);--path:#ffb347;--dot:#7db0f0}}
+:root[data-theme=dark]{--bg:#13161c;--card:#1b1f27;--ink:#e8e6df;--mute:#9aa3b2;--line:#2c323d;--accent:#ef7b5c;--accent2:#7db0f0;--ok:#6cc47e;--ocean:#0e2336;--land:#3f6148;--coast:#86b494;--grid:rgba(255,255,255,.07);--path:#ffb347;--dot:#7db0f0}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,"Segoe UI",Roboto,sans-serif}
+header{display:flex;align-items:center;gap:14px;padding:8px 14px;background:var(--card);border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{font-size:17px;margin:0;letter-spacing:.3px}h1 b{color:var(--accent)}
+.sp{flex:1}.chip{padding:3px 10px;border-radius:999px;border:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip.rig{font-weight:600}.chip.on{border-color:var(--ok);color:var(--ok)}.chip.off{color:var(--mute)}
+main{display:grid;grid-template-columns:minmax(300px,440px) minmax(0,1fr);gap:12px;padding:12px;max-width:1300px;margin:0 auto}
+@media(max-width:820px){main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+#globeWrap{position:relative}
+canvas{display:block;width:100%;aspect-ratio:1;touch-action:none;cursor:grab;border-radius:10px}
+canvas:active{cursor:grabbing}
+.gbtn{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px}
+.gbtn button{padding:4px 8px;font-size:12px}
+#pathInfo{font-size:13px;margin-top:6px;min-height:36px}
+#pathInfo b{color:var(--accent)}
+form{display:grid;grid-template-columns:repeat(6,1fr);gap:6px 8px}
+label{display:flex;flex-direction:column;font-size:11px;color:var(--mute);gap:2px;min-width:0}
+label>input:not([type=checkbox]),label>select{width:100%}
+form{min-width:0}
+input,select,button,textarea{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:5px 7px;min-width:0}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--accent2);outline-offset:1px}
+button{cursor:pointer}button:hover{border-color:var(--accent2)}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
+.c2{grid-column:span 2}.c3{grid-column:span 3}.c4{grid-column:span 4}.c6{grid-column:span 6}
+@media(max-width:560px){form{grid-template-columns:repeat(2,1fr)}.c2,.c3,.c4,.c6{grid-column:span 2}}
+#call{font-size:20px;font-weight:700;text-transform:uppercase;letter-spacing:1px}
+#hint{font-size:12px;color:var(--mute);min-height:18px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 6px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:11px;text-align:left;color:var(--mute);font-weight:600;padding:4px 6px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card)}
+td{padding:4px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+tr.row{cursor:pointer}tr.row:hover td,tr.sel td{background:rgba(125,125,125,.12)}
+.call{font-weight:700}.badge{display:inline-block;min-width:18px;text-align:center;border-radius:4px;font-size:11px;padding:0 3px;border:1px solid var(--line);color:var(--mute)}
+.badge.y{background:var(--ok);border-color:var(--ok);color:#fff}
+main>section{min-width:0}
+#tableWrap{max-height:340px;overflow:auto;border-radius:6px}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw;z-index:9}
+#toast.show{opacity:1}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);max-width:min(560px,94vw);padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h2{margin:0 0 10px;font-size:16px}.dg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.small{font-size:12px;color:var(--mute)}
+</style>
+</head>
+<body>
+<header>
+  <h1>LoneStar <b>Log</b></h1>
+  <span class="chip" id="utc">--:--:-- UTC</span>
+  <span class="chip rig off" id="rigChip">radio: not connected</span>
+  <span class="sp"></span>
+  <button id="bQrz" title="Upload new contacts to QRZ.com">QRZ ↑ <span id="nQrz">0</span></button>
+  <button id="bLotw" title="Sign and upload new contacts to LoTW (TQSL)">LoTW ↑ <span id="nLotw">0</span></button>
+  <button id="bSet">Settings</button>
+</header>
+<main>
+  <section>
+    <div class="card" id="globeWrap">
+      <canvas id="globe" width="800" height="800" aria-label="Globe showing the path to the selected contact"></canvas>
+      <div class="gbtn"><button id="bCenter" title="Turn the globe to the selected path">⌖ Path</button><button id="bHome" title="Turn the globe to my station">⌂ Home</button></div>
+      <div id="pathInfo" class="small">Type a callsign or click a contact to see the path.</div>
+    </div>
+  </section>
+  <section>
+    <div class="card">
+      <form id="f" autocomplete="off">
+        <label class="c3">Callsign<input id="call" required maxlength="20" autofocus></label>
+        <label class="c3">Name<input id="name"></label>
+        <label class="c2">Frequency MHz<input id="freq" inputmode="decimal" placeholder="14.074"></label>
+        <label>Band<input id="band" readonly tabindex="-1"></label>
+        <label>Mode<select id="mode"></select></label>
+        <label>RST sent<input id="rsts" value="59"></label>
+        <label>RST rcvd<input id="rstr" value="59"></label>
+        <label>Date (UTC)<input id="date" placeholder="YYYY-MM-DD"></label>
+        <label>Time (UTC)<input id="time" placeholder="HH:MM:SS"></label>
+        <label>Grid<input id="grid" maxlength="8"></label>
+        <label class="c2">QTH<input id="qth"></label>
+        <label class="c4">Comment<input id="comment"></label>
+        <label class="c2">Power W<input id="pwr" inputmode="numeric"></label>
+        <div class="c6" id="hint"></div>
+        <div class="c6 bar" style="margin:0">
+          <button class="primary" type="submit">Log it (Enter)</button>
+          <button type="button" id="bClear">Clear</button>
+          <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="follow" checked> follow radio</label>
+          <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="live" checked> clock</label>
+        </div>
+      </form>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <div class="bar" style="margin-top:0">
+        <input id="search" placeholder="Search call or country" style="flex:1;min-width:140px">
+        <span class="small" id="count"></span>
+        <button id="bExport">Export ADIF</button>
+        <button id="bImport">Import ADIF</button>
+        <input type="file" id="file" accept=".adi,.adif,.txt" hidden>
+      </div>
+      <div id="tableWrap"><table><thead><tr><th>UTC</th><th>Call</th><th>Band</th><th>Mode</th><th>RST</th><th>Country</th><th>km</th><th>Q</th><th>L</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="dSet">
+  <h2>Settings</h2>
+  <div class="dg">
+    <label>My callsign<input id="sCall"></label>
+    <label>My grid square<input id="sGrid" maxlength="8"></label>
+    <label style="grid-column:span 2">QRZ Logbook API key <span class="small" id="sKeyNote"></span><input id="sKey" type="password" placeholder="(leave empty to keep the saved key)" autocomplete="off"></label>
+    <label>TQSL station location<select id="sLoc"></select></label>
+    <label>Default power (W)<input id="sPwr"></label>
+    <label>Radio control host<input id="sHost"></label>
+    <label>Radio control port<input id="sPort"></label>
+    <label>Theme<select id="sTheme"><option value="auto">Auto (follow the system)</option><option value="dark">Dark</option><option value="light">Light</option></select></label>
+    <label>Digital mode when the radio is in a data mode<select id="sData"><option>FT8</option><option>FT4</option><option>JS8</option><option>PSK31</option><option>RTTY</option><option>MFSK</option><option>OLIVIA</option><option>VARA</option><option>PACKET</option></select></label>
+    <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="sRig"> read frequency and mode from the radio</label>
+    <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="sUdp"> log FT8/FT4 contacts from WSJT-X automatically</label>
+  </div>
+  <p class="small">QRZ: logbook.qrz.com → your logbook → Settings → API Key. LoTW needs TQSL with your certificate and a Station Location (one-time setup).</p>
+  <div class="bar"><button id="bTqsl" type="button">Open TQSL</button><button id="bReQ" type="button" title="Upload everything to QRZ again">Mark all not sent to QRZ</button><button id="bReL" type="button">Mark all not sent to LoTW</button><span class="sp"></span><button type="button" id="sCancel">Cancel</button><button class="primary" id="sSave" type="button">Save</button></div>
+</dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id), R=Math.PI/180;
+const api=(p,o={})=>fetch(p,Object.assign({headers:{"X-LSL":"1","Content-Type":"application/json"}},o)).then(r=>r.json());
+const post=(p,b)=>api(p,{method:"POST",body:JSON.stringify(b||{})});
+function toast(t,ms=4000){const e=$("toast");e.textContent=t;e.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove("show"),ms)}
+const MODES=["SSB","CW","FM","AM","FT8","FT4","JS8","PSK31","RTTY","MFSK","OLIVIA","VARA","PACKET","DIGITALVOICE","DSTAR","C4FM","DMR"];
+$("mode").innerHTML=MODES.map(m=>`<option>${m}</option>`).join("");
+let S=null, me=null, qsos=[], sel=null, preview=null, rigState={ok:false};
+
+/* ---------------- globe ---------------- */
+const cv=$("globe"), ctx=cv.getContext("2d"); let world=[]; let view={lat:30,lon:-97}, anim=null, dirty=true;
+const night=document.createElement("canvas"); night.width=night.height=220; const nctx=night.getContext("2d");
+fetch("/world.json").then(r=>r.json()).then(w=>{world=w;dirty=true});
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function proj(lat,lon,c,W){ // orthographic; returns [x,y,visible]
+  const la=lat*R, lo=(lon-view.lon)*R, l0=view.lat*R;
+  const x=Math.cos(la)*Math.sin(lo), y=Math.cos(l0)*Math.sin(la)-Math.sin(l0)*Math.cos(la)*Math.cos(lo);
+  const z=Math.sin(l0)*Math.sin(la)+Math.cos(l0)*Math.cos(la)*Math.cos(lo);
+  return [c+x*W, c-y*W, z>=0, x, y];
+}
+function greatCircle(a,b,n=72){ // [lat,lon] pairs along the shortest path
+  const A=toVec(a),B=toVec(b); const d=Math.acos(Math.max(-1,Math.min(1,A[0]*B[0]+A[1]*B[1]+A[2]*B[2])));
+  const out=[]; for(let i=0;i<=n;i++){const t=i/n; let v;
+    if(d<1e-6) v=A; else {const s=Math.sin(d), k1=Math.sin((1-t)*d)/s, k2=Math.sin(t*d)/s; v=[k1*A[0]+k2*B[0],k1*A[1]+k2*B[1],k1*A[2]+k2*B[2]];}
+    out.push([Math.asin(v[2])/R, Math.atan2(v[1],v[0])/R]);} return out;
+}
+function toVec(p){const la=p[0]*R,lo=p[1]*R;return [Math.cos(la)*Math.cos(lo),Math.cos(la)*Math.sin(lo),Math.sin(la)]}
+function bearing(a,b){const la1=a[0]*R,la2=b[0]*R,dl=(b[1]-a[1])*R;const y=Math.sin(dl)*Math.cos(la2),x=Math.cos(la1)*Math.sin(la2)-Math.sin(la1)*Math.cos(la2)*Math.cos(dl);return (Math.atan2(y,x)/R+360)%360}
+function distKm(a,b){const A=toVec(a),B=toVec(b);return 6371*Math.acos(Math.max(-1,Math.min(1,A[0]*B[0]+A[1]*B[1]+A[2]*B[2])))}
+function sun(){const n=new Date(),doy=(Date.UTC(n.getUTCFullYear(),n.getUTCMonth(),n.getUTCDate())-Date.UTC(n.getUTCFullYear(),0,0))/864e5;
+  const dec=-23.44*Math.cos(2*Math.PI/365*(doy+10)), h=n.getUTCHours()+n.getUTCMinutes()/60+n.getUTCSeconds()/3600; return [dec,(12-h)*15]}
+function drawNight(c,W){ // shade the dark half by testing each pixel of a small buffer
+  const N=night.width, img=nctx.createImageData(N,N), [dec,slon]=sun(), sl=toVec([dec,slon]), l0=view.lat*R, lo0=view.lon*R;
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const x=(i+.5)/N*2-1, y=1-(j+.5)/N*2, r2=x*x+y*y; if(r2>1)continue;
+    const z=Math.sqrt(1-r2), sinL=Math.cos(l0)*y+Math.sin(l0)*z, lat=Math.asin(sinL);
+    const lon=lo0+Math.atan2(x, Math.cos(l0)*z-Math.sin(l0)*y);
+    const dot=Math.cos(lat)*Math.cos(lon)*sl[0]+Math.cos(lat)*Math.sin(lon)*sl[1]+sinL*sl[2];
+    const k=(j*N+i)*4; img.data[k]=0;img.data[k+1]=8;img.data[k+2]=30; img.data[k+3]=Math.round(Math.max(0,Math.min(1,(0.07-dot)/0.14))*105);}
+  nctx.putImageData(img,0,0); ctx.save(); ctx.imageSmoothingEnabled=true; ctx.drawImage(night,c-W,c-W,2*W,2*W); ctx.restore();
+}
+function draw(){
+  const w=cv.width, c=w/2, W=w*0.46; ctx.clearRect(0,0,w,w);
+  ctx.save(); ctx.beginPath(); ctx.arc(c,c,W,0,2*Math.PI); ctx.clip();
+  ctx.fillStyle=css("--ocean"); ctx.fillRect(0,0,w,w);
+  ctx.fillStyle=css("--land"); ctx.strokeStyle=css("--coast"); ctx.lineWidth=1.2;
+  for(const r of world){ctx.beginPath();let any=false;
+    for(let i=0;i<r.length;i+=2){const p=proj(r[i+1],r[i],c,W); let x=p[0],y=p[1]; if(!p[2]){const m=Math.hypot(p[3],p[4])||1;x=c+p[3]/m*W;y=c-p[4]/m*W}else any=true; i?ctx.lineTo(x,y):ctx.moveTo(x,y)}
+    if(any){ctx.closePath();ctx.fill();ctx.stroke()}}
+  ctx.strokeStyle=css("--grid"); ctx.lineWidth=1;
+  for(let lo=-180;lo<180;lo+=30){ctx.beginPath();let on=false;for(let la=-90;la<=90;la+=3){const p=proj(la,lo,c,W);if(p[2]){on?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]);on=true}else on=false}ctx.stroke()}
+  for(let la=-60;la<=60;la+=30){ctx.beginPath();let on=false;for(let lo=-180;lo<=180;lo+=3){const p=proj(la,lo,c,W);if(p[2]){on?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]);on=true}else on=false}ctx.stroke()}
+  drawNight(c,W);
+  // all contacts as dots
+  ctx.fillStyle=css("--dot"); ctx.globalAlpha=.75;
+  for(const q of qsos){if(!q.loc)continue;const p=proj(q.loc.lat,q.loc.lon,c,W);if(p[2]){ctx.beginPath();ctx.arc(p[0],p[1],3,0,7);ctx.fill()}}
+  ctx.globalAlpha=1;
+  // path
+  const tgt=preview||(sel&&sel.loc);
+  if(me&&tgt){const pts=greatCircle([me.lat,me.lon],[tgt.lat,tgt.lon]);
+    for(const pass of [[7,"rgba(255,255,255,.35)"],[3,css("--path")]]){ctx.strokeStyle=pass[1];ctx.lineWidth=pass[0]*w/800;ctx.lineCap="round";ctx.beginPath();let on=false;
+      for(const q of pts){const p=proj(q[0],q[1],c,W);if(p[2]){on?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]);on=true}else on=false}ctx.stroke()}
+    const e=proj(tgt.lat,tgt.lon,c,W);if(e[2]){ctx.fillStyle=css("--path");ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.beginPath();ctx.arc(e[0],e[1],7,0,7);ctx.fill();ctx.stroke()}}
+  if(me){const p=proj(me.lat,me.lon,c,W);if(p[2]){ctx.fillStyle=css("--accent");ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.beginPath();for(let k=0;k<10;k++){const a=k*Math.PI/5-Math.PI/2,rr=k%2?4:9;ctx.lineTo(p[0]+rr*Math.cos(a)*w/800*1.4,p[1]+rr*Math.sin(a)*w/800*1.4)}ctx.closePath();ctx.fill();ctx.stroke()}}
+  ctx.restore(); ctx.strokeStyle=css("--line"); ctx.lineWidth=2; ctx.beginPath(); ctx.arc(c,c,W,0,2*Math.PI); ctx.stroke();
+}
+function frame(){ if(anim){const t=Math.min(1,(performance.now()-anim.t0)/anim.ms),e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+    view.lat=anim.a.lat+(anim.b.lat-anim.a.lat)*e; view.lon=anim.a.lon+anim.d*e; dirty=true; if(t>=1)anim=null}
+  if(dirty){dirty=false;draw()} requestAnimationFrame(frame)}
+function turnTo(lat,lon){let d=((lon-view.lon+540)%360)-180; anim={t0:performance.now(),ms:700,a:{lat:view.lat,lon:view.lon},b:{lat:Math.max(-70,Math.min(70,lat))},d}}
+function midpoint(a,b){const A=toVec(a),B=toVec(b),m=[A[0]+B[0],A[1]+B[1],A[2]+B[2]],n=Math.hypot(...m);if(n<1e-6)return a;return [Math.asin(m[2]/n)/R,Math.atan2(m[1],m[0])/R]}
+function focusPath(t){if(!me||!t)return;const m=midpoint([me.lat,me.lon],[t.lat,t.lon]);turnTo(m[0],m[1]);const d=distKm([me.lat,me.lon],[t.lat,t.lon]);
+  const b=bearing([me.lat,me.lon],[t.lat,t.lon]);return {d,b}}
+let drag=null;
+cv.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,lat:view.lat,lon:view.lon};anim=null;cv.setPointerCapture(e.pointerId)});
+cv.addEventListener("pointermove",e=>{if(!drag)return;const k=190/cv.clientWidth;view.lon=drag.lon-(e.clientX-drag.x)*k;view.lat=Math.max(-85,Math.min(85,drag.lat+(e.clientY-drag.y)*k));dirty=true});
+cv.addEventListener("pointerup",()=>drag=null);cv.addEventListener("dblclick",()=>focusPath(preview||(sel&&sel.loc)));
+function sizeCanvas(){const s=Math.min(900,Math.round(cv.clientWidth*(window.devicePixelRatio||1)));if(s>50&&cv.width!==s){cv.width=cv.height=s;dirty=true}}
+window.addEventListener("resize",sizeCanvas); setInterval(()=>{dirty=true},60000);
+matchMedia("(prefers-color-scheme:dark)").addEventListener("change",()=>dirty=true);
+
+function showPath(t,label){const el=$("pathInfo"); if(!t||!me){el.innerHTML="Type a callsign or click a contact to see the path.";return}
+  const r=focusPath(t); el.innerHTML=`<b>${label}</b> · ${Math.round(r.d).toLocaleString()} km (${Math.round(r.d*0.621371).toLocaleString()} mi) · beam heading <b>${Math.round(r.b)}°</b> · long path ${Math.round((r.b+180)%360)}°`}
+
+/* ---------------- form ---------------- */
+const pad=n=>String(n).padStart(2,"0");
+function tick(){const n=new Date();$("utc").textContent=`${pad(n.getUTCHours())}:${pad(n.getUTCMinutes())}:${pad(n.getUTCSeconds())} UTC`;
+  if($("live").checked&&document.activeElement!==$("date")&&document.activeElement!==$("time")){$("date").value=`${n.getUTCFullYear()}-${pad(n.getUTCMonth()+1)}-${pad(n.getUTCDate())}`;$("time").value=`${pad(n.getUTCHours())}:${pad(n.getUTCMinutes())}:${pad(n.getUTCSeconds())}`}}
+setInterval(tick,1000);
+["date","time"].forEach(i=>$(i).addEventListener("input",()=>$("live").checked=false));
+function setBand(){const f=parseFloat($("freq").value);const B=[["2190m",.1357,.1378],["630m",.472,.479],["160m",1.8,2],["80m",3.5,4],["60m",5.06,5.45],["40m",7,7.3],["30m",10.1,10.15],["20m",14,14.35],["17m",18.068,18.168],["15m",21,21.45],["12m",24.89,24.99],["10m",28,29.7],["6m",50,54],["4m",70,71],["2m",144,148],["1.25m",222,225],["70cm",420,450],["33cm",902,928],["23cm",1240,1300]];
+  $("band").value=(B.find(b=>f>=b[1]&&f<=b[2])||[""])[0]}
+$("freq").addEventListener("input",()=>{setBand();$("follow").checked=false});
+$("mode").addEventListener("change",()=>{const m=$("mode").value;const r=["CW","RTTY"].includes(m)?"599":["FT8","FT4"].includes(m)?"-10":"59";$("rsts").value=r;$("rstr").value=r});
+let lt=null;
+$("call").addEventListener("input",()=>{$("call").value=$("call").value.toUpperCase().replace(/[^A-Z0-9/]/g,"");clearTimeout(lt);lt=setTimeout(doLookup,250)});
+$("grid").addEventListener("input",()=>{$("grid").value=$("grid").value.toUpperCase();doLookup()});
+function gridLL(g){g=(g||"").toUpperCase();if(!/^[A-R]{2}\d\d([A-X]{2}(\d\d)?)?$/.test(g))return null;let lo=(g.charCodeAt(0)-65)*20-180+(+g[2])*2,la=(g.charCodeAt(1)-65)*10-90+(+g[3]);
+  if(g.length>=6){lo+=(g.charCodeAt(4)-65)/12;la+=(g.charCodeAt(5)-65)/24;return{lat:la+1/48,lon:lo+1/24}}return{lat:la+.5,lon:lo+1}}
+async function doLookup(){const call=$("call").value;if(call.length<2){preview=null;$("hint").textContent="";if(!sel)showPath(null);dirty=true;return}
+  const r=await api("/api/lookup?call="+encodeURIComponent(call)); if(r.call!==$("call").value)return;
+  const g=gridLL($("grid").value); const t=g||(r.info&&{lat:r.info.lat,lon:r.info.lon});
+  preview=t||null; let h=r.info?`${r.info.country} · CQ ${r.info.cqz} · ${r.info.cont}`:"Unknown prefix";
+  if(r.previous&&r.previous.length)h+=` · <b>worked before</b>: `+r.previous.map(p=>`${p.band||"?"} ${p.mode} ×${p.n}`).join(", ");
+  $("hint").innerHTML=h; if(t)showPath(t,call); dirty=true}
+function formData(){const d=$("date").value.replace(/\D/g,""),t=$("time").value.replace(/\D/g,"");
+  return {call:$("call").value,qso_date:d,time_on:t,freq:$("freq").value,band:$("band").value,mode:$("mode").value,rst_sent:$("rsts").value,rst_rcvd:$("rstr").value,name:$("name").value,qth:$("qth").value,gridsquare:$("grid").value,comment:$("comment").value,tx_pwr:$("pwr").value}}
+function clearForm(){["call","name","qth","grid","comment"].forEach(i=>$(i).value="");$("live").checked=true;preview=null;$("hint").textContent="";$("call").focus();tick()}
+$("bClear").onclick=()=>{clearForm();sel=null;showPath(null);dirty=true;load()};
+$("f").addEventListener("submit",async e=>{e.preventDefault();const r=await post("/api/qso",formData());
+  if(r.error)return toast("Not saved: "+r.error); toast("Logged "+$("call").value); const c=$("call").value; clearForm(); await load(); sel=qsos.find(q=>q.id===r.id)||null; if(sel&&sel.loc)showPath(sel.loc,sel.call); renderRows()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(!$("dSet").open)$("bClear").click()}});
+
+/* ---------------- radio ---------------- */
+async function pollRig(){try{rigState=await api("/api/rig")}catch(e){rigState={ok:false}}
+  const c=$("rigChip");
+  if(rigState.ok){c.className="chip rig on";c.textContent=`radio: ${rigState.freq_mhz.toFixed(4)} MHz ${rigState.rig_mode||""}${rigState.band?" · "+rigState.band:""}`;
+    if($("follow").checked&&document.activeElement!==$("freq")){$("freq").value=rigState.freq_mhz;setBand();
+      if($("mode").value!==rigState.mode&&document.activeElement!==$("mode")){if(![...$("mode").options].some(o=>o.value===rigState.mode))$("mode").add(new Option(rigState.mode));$("mode").value=rigState.mode;const r=rigState.rst;if($("rsts").value!==r&&document.activeElement!==$("rsts")){$("rsts").value=r;$("rstr").value=r}}}}
+  else{c.className="chip rig off";c.textContent="radio: "+(rigState.err||"not connected");c.title="Start the radio from LoneStar Shack (it runs rigctld), or type the frequency yourself."}
+  setTimeout(pollRig,1000)}
+
+/* ---------------- table ---------------- */
+async function load(){const q=$("search").value.trim();qsos=await api("/api/qsos?limit=400"+(q?"&q="+encodeURIComponent(q):""));renderRows();updateState();dirty=true}
+function renderRows(){const tb=$("rows");tb.innerHTML="";
+  for(const q of qsos){const t=q.time_on||"";const tr=document.createElement("tr");tr.className="row"+(sel&&sel.id===q.id?" sel":"");
+    tr.innerHTML=`<td>${(q.qso_date||"").replace(/(\d{4})(\d\d)(\d\d)/,"$1-$2-$3")} ${t.slice(0,2)}:${t.slice(2,4)}</td><td class="call"></td><td>${q.band||""}</td><td>${q.mode||""}</td><td>${q.rst_sent||""}/${q.rst_rcvd||""}</td><td></td><td>${q.km!=null?q.km.toLocaleString():""}</td><td><span class="badge ${q.qrz_status==="sent"?"y":""}">Q</span></td><td><span class="badge ${q.lotw_status==="sent"?"y":""}">L</span></td><td><button title="Delete" aria-label="Delete">✕</button></td>`;
+    tr.children[1].textContent=q.call;tr.children[5].textContent=q.country||"";
+    tr.onclick=ev=>{if(ev.target.tagName==="BUTTON")return;sel=q;preview=null;renderRows();if(q.loc)showPath(q.loc,q.call);else showPath(null);dirty=true};
+    tr.querySelector("button").onclick=async()=>{if(confirm("Delete the contact with "+q.call+"?")){await api("/api/qso/"+q.id,{method:"DELETE"});if(sel&&sel.id===q.id)sel=null;load()}};
+    tb.appendChild(tr)}
+  $("count").textContent=qsos.length+" shown"}
+let searchT;$("search").addEventListener("input",()=>{clearTimeout(searchT);searchT=setTimeout(load,200)});
+async function updateState(){S=await api("/api/state");me=S.me;applyTheme(S.settings.theme);$("nQrz").textContent=S.pending_qrz;$("nLotw").textContent=S.pending_lotw;
+  if(!me)$("pathInfo").textContent="Set your callsign or grid square in Settings to see paths.";if(!view.set&&me){view.set=1;view.lat=Math.max(-60,Math.min(60,me.lat));view.lon=me.lon;dirty=true}}
+
+/* ---------------- upload, export, settings ---------------- */
+$("bQrz").onclick=async()=>{toast("Uploading to QRZ…",8000);const r=await post("/api/upload/qrz");
+  toast(r.error?r.error:`QRZ: ${r.sent} sent${r.duplicates?`, ${r.duplicates} already there`:""}${r.errors&&r.errors.length?" · "+r.errors[0]:""}`,7000);load()};
+$("bLotw").onclick=async()=>{toast("Signing and uploading to LoTW (TQSL)…",12000);const r=await post("/api/upload/lotw");
+  toast(r.error?r.error:r.message||`LoTW: ${r.sent} uploaded`,7000);load()};
+$("bExport").onclick=()=>{location.href="/api/adif"};
+$("bImport").onclick=()=>$("file").click();
+$("file").onchange=async()=>{const f=$("file").files[0];if(!f)return;const r=await fetch("/api/import",{method:"POST",headers:{"X-LSL":"1"},body:await f.text()}).then(r=>r.json());
+  toast(`Imported ${r.added} contacts (${r.duplicates} already in the log${r.skipped?", "+r.skipped+" skipped":""})`,6000);$("file").value="";load()};
+function applyTheme(t){if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);else document.documentElement.removeAttribute("data-theme");dirty=true}
+$("bSet").onclick=()=>{const s=S.settings;$("sTheme").value=s.theme||"auto";$("sCall").value=s.my_call;$("sGrid").value=s.my_grid;$("sKey").value="";$("sKeyNote").textContent=S.settings.qrz_key_set?"(saved)":"(not set)";
+  $("sLoc").innerHTML='<option value="">(auto / ask)</option>'+S.tqsl_locations.map(n=>`<option>${n.replace(/</g,"&lt;")}</option>`).join("");$("sLoc").value=s.tqsl_location;
+  $("sPwr").value=s.tx_pwr;$("sHost").value=s.rig_host;$("sPort").value=s.rig_port;$("sData").value=s.data_mode;$("sRig").checked=s.rig_enabled;$("sUdp").checked=s.wsjtx_udp;$("dSet").showModal()};
+$("sCancel").onclick=()=>$("dSet").close();
+$("sSave").onclick=async()=>{const r=await post("/api/settings",{my_call:$("sCall").value,my_grid:$("sGrid").value,qrz_key:$("sKey").value,tqsl_location:$("sLoc").value,tx_pwr:$("sPwr").value,rig_host:$("sHost").value,rig_port:$("sPort").value,data_mode:$("sData").value,theme:$("sTheme").value,rig_enabled:$("sRig").checked,wsjtx_udp:$("sUdp").checked});
+  if(r.error)return toast(r.error);applyTheme($("sTheme").value);$("dSet").close();toast("Saved");view.set=0;load()};
+$("bTqsl").onclick=async()=>{const r=await post("/api/open-tqsl");if(r.error)toast(r.error)};
+$("bReQ").onclick=async()=>{if(confirm("Mark every contact as not yet sent to QRZ?")){await post("/api/resend",{what:"qrz"});load()}};
+$("bReL").onclick=async()=>{if(confirm("Mark every contact as not yet sent to LoTW?")){await post("/api/resend",{what:"lotw"});load()}};
+$("bCenter").onclick=()=>{const t=preview||(sel&&sel.loc);if(t)focusPath(t)};
+$("bHome").onclick=()=>{if(me)turnTo(me.lat,me.lon)};
+
+sizeCanvas();tick();load().then(()=>{if(S&&!S.settings.my_call&&!S.settings.my_grid)$("bSet").click()});pollRig();requestAnimationFrame(frame);
+setInterval(()=>{if(document.visibilityState==="visible"&&document.activeElement!==$("search"))load()},15000);
+</script>
+</body>
+</html>

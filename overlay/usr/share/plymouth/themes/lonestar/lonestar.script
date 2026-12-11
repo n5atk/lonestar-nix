@@ -1,0 +1,22 @@
+Window.SetBackgroundTopColor(0.043, 0.078, 0.141);
+Window.SetBackgroundBottomColor(0.075, 0.137, 0.239);
+logo.image = Image("logo.png");
+logo.sprite = Sprite(logo.image);
+logo.x = Window.GetX() + Window.GetWidth() / 2 - logo.image.GetWidth() / 2;
+logo.y = Window.GetY() + Window.GetHeight() / 2 - logo.image.GetHeight() / 2;
+logo.sprite.SetPosition(logo.x, logo.y, 1);
+t = 0;
+fun refresh() {
+  t++;
+  logo.sprite.SetOpacity(0.55 + 0.45 * Math.Sin(t / 18));
+}
+Plymouth.SetRefreshFunction(refresh);
+# password prompt (encrypted disks)
+fun display_password(prompt, bullets) {
+  p.image = Image.Text(prompt + "  " + bullets, 0.9, 0.9, 0.9);
+  p.sprite = Sprite(p.image);
+  p.sprite.SetPosition(Window.GetWidth()/2 - p.image.GetWidth()/2, logo.y + 180, 2);
+}
+Plymouth.SetDisplayPasswordFunction(display_password);
+fun display_normal() { if (p.sprite) p.sprite.SetOpacity(0); }
+Plymouth.SetDisplayNormalFunction(display_normal);
