@@ -18,6 +18,41 @@ In Cubic: Options -> Kernel -> pick the "Live kernel" the build report names, th
 
     bash lonestar-finish-iso.sh ~/lonestar-build   # names it lonestar-nix-<version>-amd64.iso + checksums
 
+## Two ways to build
+
+This repository holds the **recipe**, not the compiled packages or the ISO. There are two ways to use it.
+
+**Path 1: compile Mint's own packages from source (how 1.6.8 was built)**
+
+Needs a Linux Mint 22.3 machine (a VM is fine), about 100 GB free (the script itself says 100 GB), and several hours for the compile.
+
+1. Build the packages. This downloads Mint's source, rebrands it, compiles it with sbuild and signs a local apt repository in `~/lonestar-src/repo`:
+
+       bash tools/lonestar-source-build.sh all
+
+   The first run asks you to install a few tools and tells you what is missing. Packages that finish are remembered, so a stopped run resumes. The full steps and the fixes for known problems are in BUILD-GUIDE.md, section 10h.
+2. Serve the repository (leave this running):
+
+       cd ~/lonestar-src/repo && python3 -m http.server 8080
+
+3. In Cubic's chroot terminal, run the setup with the repository switched on, then finish as in the quick version below:
+
+       LOCAL_REPO_URL=http://127.0.0.1:8080 bash lonestar-setup.sh
+
+**Path 2: use Mint's prebuilt packages (no compile)**
+
+Skip steps 1 and 2. In Cubic's chroot terminal run the setup without `LOCAL_REPO_URL`:
+
+    bash lonestar-setup.sh
+
+The result is the same LoneStar *Nix (programs, branding, Shack, radio settings), but Mint's own parts (Cinnamon, Nemo, the mint tools) are Mint's binaries, not ones you compiled.
+
+Things to know:
+- A source build is not byte-for-byte repeatable. It compiles the newest source Mint publishes on the day, and some programs (VARA, Winlink and other ham tools) are downloaded from their own sites during the build.
+- `slick-greeter` is not rebuilt (Mint's version needs a package Ubuntu 24.04 does not have), and each package's own self-tests are skipped by default (`--run-tests` turns them on).
+- To keep an exact build, keep `~/lonestar-src/repo` with the ISO. With it you can build the same ISO again without compiling.
+- The kit targets Linux Mint 22.3 (Ubuntu 24.04). Mint 27 will need a new version of the kit.
+
 Layout
 - `lonestar.conf`: build switches
 - `lonestar-setup.sh`: runs every module in `modules/` in order
