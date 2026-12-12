@@ -1,0 +1,10 @@
+# lonestar-nix-iso-ignore: ISOs belong in a release, not in the repository
+*.iso
+*.iso.part*
+*.sha256
+*.md5
+*.tar.gz
+*.zip
+lonestar-src/
+lonestar-build*/
+*.log

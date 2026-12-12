@@ -518,3 +518,44 @@ tools/lonestar-source-build.sh build        # just one stage; --only PKG for one
 - **Ham radio and other added programs:** the script does not touch them. The ISO build gets them exactly where it does today: Ubuntu's and Mint's repositories for the packaged ones, and each program's own GitHub page (Mercury, ardopcf, Ragtime, CHIRP, SDR++, G8BPQ, YAAC) for the downloaded ones. Where those come from is listed in `THIRD-PARTY-NOTICES.md`.
 - **License duty:** the `.dsc` files in the repository are the source you owe anyone you give the ISO to (see `SOURCE-OFFER.txt`).
 
+## 10i. Converting an installed Mint system (1.6.8) - NOT TESTED YET
+
+> **Untested.** `lonestar-convert.sh` has only been run against a pretend system in the test suite
+> (stand-in package tools and a fake folder tree). It has **never been run on a real Linux Mint
+> install**. Try it first in a VM, or take a Timeshift snapshot you know how to restore, and do not
+> use it on a laptop you cannot afford to reinstall. The ISO build (section 4) remains the tested way.
+
+For a Linux Mint **22.x Cinnamon** system that is already installed (not a live USB), `lonestar-convert.sh`
+does what the Cubic build does, in place, and can undo it:
+
+```bash
+cd ~/lonestar-nix
+sudo bash lonestar-convert.sh --check       # look only: is this system suitable, what would happen
+sudo bash lonestar-convert.sh               # convert (asks first)
+sudo bash lonestar-convert.sh --status      # what was converted, when, where the undo data is
+sudo bash lonestar-convert.sh --rollback --dry-run   # list what an undo would change
+sudo bash lonestar-convert.sh --rollback             # undo (asks first)
+```
+
+- **Before it changes anything** it takes a Timeshift snapshot (if Timeshift is installed and set up;
+  otherwise it says so and asks) and writes down the packages, files, diverted files and services in
+  `/var/backups/lonestar-convert/<date-time>/`. A copy of the script stays in
+  `/var/backups/lonestar-convert/tools/`, so the undo works even if you delete the kit.
+- **What it installs** is decided by `lonestar.conf`, as for the ISO: ham programs, LoneStar tools,
+  menus, radio-cable rules, Station Setup (shown at your next login), the LoneStar name and pictures.
+  Updates from Mint keep working (ID and package names stay Mint's).
+- **What it does not do:** no system upgrade (update first in Update Manager), no `autoremove`, no
+  removal of packages you installed, no changes to your home folder. It refuses a live USB session, a
+  system that is not Linux Mint 22.x, a system that is already LoneStar (use `lonestar-patch.sh --all`),
+  and less than about 12 GB free (my estimate, not measured).
+- **Rollback** removes the packages the conversion added (and stops if that would also remove a
+  package you had before), puts the Mint pictures and files back, restores edited files and services,
+  and removes added files, **but only files you have not changed since**; those are listed as "left
+  alone". It never touches accounts, network settings or certificates. It does **not** downgrade
+  packages that were updated while installing, and it leaves your home folder alone.
+- **If anything goes wrong**, restore the Timeshift snapshot named *Before LoneStar conversion*
+  (Timeshift protects system files, not your home folder).
+- Known limits: the undo is checked only in the pretend-system tests; some files outside the folders
+  it watches (`/etc`, `/usr/local`, `/opt`, menus, schemas, Mint's program folder) are not covered
+  and rely on the snapshot; Wine, VARA and other downloads need internet during the conversion.
+

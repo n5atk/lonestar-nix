@@ -1,17 +1,21 @@
 info "Cleaning up"
-apt_run -y autoremove --purge
+# LONESTAR_CONVERT=1 means this runs on an installed system (lonestar-convert.sh): never autoremove
+# (it would remove things the owner installed) and never wipe /tmp (the owner's files may be there).
+[[ -n "${LONESTAR_CONVERT:-}" ]] || apt_run -y autoremove --purge
 # Release the build-time kernel hold so installed systems get kernel updates normally.
 if [[ -f /var/lib/lonestar-kernel-hold ]]; then
   xargs -r apt-mark unhold < /var/lib/lonestar-kernel-hold >/dev/null && rm -f /var/lib/lonestar-kernel-hold
   ok "Kernel updates re-enabled for installed systems"
 fi
-# One kernel in the image = no doubt which one Cubic puts on the ISO.
+# One kernel in the image = no doubt which one Cubic puts on the ISO (ISO builds only).
+if [[ -z "${LONESTAR_CONVERT:-}" ]]; then
 kernels="$(ls -1 /boot/vmlinuz-* 2>/dev/null | sed 's|/boot/vmlinuz-||' | tr '\n' ' ')"
 nk="$(wc -w <<<"$kernels")"
 if [[ "$nk" -eq 1 ]]; then ok "Live kernel: $kernels(Cubic Options -> Kernel: pick this one)"
 else warn "More than one kernel in the image ($kernels) - in Cubic Options -> Kernel pick the OLDEST one (Mint's original)"; fi
+fi
 apt-get clean
-rm -rf /tmp/* /var/tmp/* /root/.cache 2>/dev/null
+[[ -n "${LONESTAR_CONVERT:-}" ]] || rm -rf /tmp/* /var/tmp/* /root/.cache 2>/dev/null
 ok "Cleanup done"
 rm -f /etc/apt/apt.conf.d/99lonestar-build
 # The source-built repository only exists on the build machine (127.0.0.1). Installed systems must not

@@ -23,7 +23,8 @@ ok "Base tooling ready"
 # Keep the live USB on the kernel Mint shipped and tested with this ISO. A kernel
 # pulled in by the upgrade can leave the ISO unbootable. Held only during the build;
 # 90-cleanup releases the hold, so installed systems still get kernel updates.
-mapfile -t KPKGS < <(dpkg-query -W -f='${Package} ${db:Status-Abbrev}\n' 'linux-image-*' 'linux-modules-*' 'linux-headers-*' 'linux-generic*' 'linux-signed-*' 'linux-hwe-*' 2>/dev/null | awk '$2 ~ /^ii/ {print $1}')
+KPKGS=()
+[[ -n "${LONESTAR_CONVERT:-}" ]] || mapfile -t KPKGS < <(dpkg-query -W -f='${Package} ${db:Status-Abbrev}\n' 'linux-image-*' 'linux-modules-*' 'linux-headers-*' 'linux-generic*' 'linux-signed-*' 'linux-hwe-*' 2>/dev/null | awk '$2 ~ /^ii/ {print $1}')
 if [[ ${#KPKGS[@]} -gt 0 ]]; then
   apt-mark hold "${KPKGS[@]}" >/dev/null && printf '%s\n' "${KPKGS[@]}" > /var/lib/lonestar-kernel-hold
   ok "Live kernel kept as shipped: $(ls -1 /boot/vmlinuz-* 2>/dev/null | sed 's|/boot/vmlinuz-||' | tr '\n' ' ')"
