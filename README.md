@@ -2,6 +2,8 @@
 
 A Linux Mint Cinnamon remaster: daily-driver desktop + ham radio / emergency comms.
 
+> **Not affiliated with Linux Mint.** LoneStar *Nix is an independent, unofficial project. It is built from Linux Mint, but the author is not affiliated with, employed by, or endorsed by Linux Mint or its team. "Linux Mint" and the Mint logo are trademarks of their owners. Do not ask Mint for support with LoneStar *Nix; problems with this kit or ISO are the LoneStar author's to fix.
+
 **Start here: [BUILD-GUIDE.md](BUILD-GUIDE.md)**
 
 Quick version, inside Cubic's chroot terminal:

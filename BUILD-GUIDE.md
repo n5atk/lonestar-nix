@@ -8,6 +8,8 @@ LoneStar *Nix is a Linux Mint Cinnamon remaster. It's a normal daily-driver desk
 
 This kit turns the official Mint ISO into a LoneStar ISO using **Cubic** (Custom Ubuntu ISO Creator) and one setup script.
 
+> **Not affiliated with Linux Mint.** LoneStar *Nix is an independent, unofficial project. It is built from Linux Mint, but the author is not affiliated with, employed by, or endorsed by Linux Mint or its team. "Linux Mint" and the Mint logo are trademarks of their owners. Do not ask Mint for support with LoneStar *Nix; problems with this kit or ISO are the LoneStar author's to fix.
+
 ---
 
 ## 1. What's in the build
@@ -429,7 +431,7 @@ The page only answers to 127.0.0.1/localhost, and every change needs the `X-LSL:
 - **GRUB menu text** ("Linux Mint"). It comes from `/etc/lsb-release`, and on UEFI systems the distributor name can affect the EFI boot folder and Secure Boot. Rename it only if you're comfortable testing Secure Boot.
 - Mint's own tools (Update Manager, Software Manager) still say "Linux Mint" in their windows.
 
-If you plan to **distribute** LoneStar *Nix publicly, read Linux Mint's trademark guidance first, and say clearly that it's an unofficial Mint-based remix.
+If you plan to **distribute** LoneStar *Nix publicly, read Linux Mint's trademark guidance first, and say clearly that it's an unofficial Mint-based remix. The author of this kit is not affiliated with Linux Mint and does not work for it; keep that statement with any copy you share.
 
 ---
 
@@ -558,4 +560,3 @@ sudo bash lonestar-convert.sh --rollback             # undo (asks first)
 - Known limits: the undo is checked only in the pretend-system tests; some files outside the folders
   it watches (`/etc`, `/usr/local`, `/opt`, menus, schemas, Mint's program folder) are not covered
   and rely on the snapshot; Wine, VARA and other downloads need internet during the conversion.
-
