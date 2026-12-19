@@ -249,6 +249,24 @@ start_vara() {
   if [[ "$1" == HF ]]; then exec wine "$VARA_PREFIX/drive_c/VARA/VARA.exe"
   else exec wine "$VARA_PREFIX/drive_c/VARA FM/VARAFM.exe"; fi
 }
+pat_vara() {   # Pat reads the frequency from rigctld when it is running; no rig otherwise
+  local up=false; (exec 3<>/dev/tcp/127.0.0.1/4532) 2>/dev/null && up=true
+  python3 - "$up" <<'PY' 2>/dev/null
+import json, os, sys
+p = os.path.expanduser("~/.config/pat/config.json")
+try: cfg = json.load(open(p))
+except Exception: sys.exit(0)
+up = sys.argv[1] == "true"
+if up:
+    cfg.setdefault("hamlib_rigs", {})["lonestar"] = {"address": "localhost:4532", "network": "tcp"}
+for k in ("varahf", "varafm"):
+    if k in cfg and isinstance(cfg[k], dict):
+        if up: cfg[k]["rig"] = "lonestar"
+        else: cfg[k].pop("rig", None)
+        cfg[k]["ptt_ctrl"] = False   # VARA keys the radio itself
+json.dump(cfg, open(p, "w"), indent=2)
+PY
+}
 start_pat() {   # start_pat [listen]: listen = accept incoming P2P on whatever modem is running
   local args=()
   if [[ "${1:-}" == listen ]]; then
@@ -260,6 +278,7 @@ start_pat() {   # start_pat [listen]: listen = accept incoming P2P on whatever m
     [[ -n "$t" ]] && args=(--listen "${t%,}")
     echo "Pat listening on: ${t%,}"
   fi
+  pat_vara
   pat "${args[@]}" http &
   local p=$!
   for _ in $(seq 1 20); do (exec 3<>/dev/tcp/127.0.0.1/8080) 2>/dev/null && break; sleep 0.5; done
@@ -453,7 +472,11 @@ main() {
   # Nothing else may hold the serial port, so rigctld/flrig stay off.
   local wine=""
   [[ " $picks " =~ \ (varahf|varafm|winlinkexpress|varac|varaterm|rmsrelay)\  ]] && wine=1
-  if [[ -n "$wine" ]]; then
+  if [[ -n "$wine" && " $picks " =~ \ (pat|patlisten)\  && " $picks " =~ \ vara(hf|fm)\  && " $picks " != *" winlinkexpress "* ]]; then
+    # VARA + Pat: VARA keys the radio itself, rigctld lets Pat read the frequency (QSY).
+    if [[ " $picks " != *" rigctld "* ]] && available "$(app_line rigctld)"; then picks="rigctld $picks"; fi
+    picks="$(sed -E 's/\bflrig\b//g' <<<"$picks")"
+  elif [[ -n "$wine" ]]; then
     [[ " $picks " == *" rigctld "* || " $picks " == *" flrig "* ]] &&
       notes+="• VARA / Winlink Express control the radio directly, so rigctld/flrig were left off.\n"
     picks="$(sed -E 's/\b(rigctld|flrig)\b//g' <<<"$picks")"

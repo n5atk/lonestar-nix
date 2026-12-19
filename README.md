@@ -68,6 +68,8 @@ Layout
 
 ## New in 1.6.8
 
+- VARA + Pat profiles now keep rigctld running so Pat can read the frequency (QSY); VARA still keys the radio itself. Pat gets no rig entry when rigctld is off, which ends the "connection refused" errors.
+
 - **Built from source.** `tools/lonestar-source-build.sh` compiles Mint's own packages (Cinnamon, Nemo, the mint tools, themes and apps) from source, signs a local repository, and the ISO build installs them from it, so the system no longer depends on Mint's prebuilt binaries for those parts. First real compile run on a 24.04 base: `cjs` and `mintinstall` needed fixes (package self-tests are skipped by default, `--run-tests` turns them on; an extra build dependency list, `tools/source-build/extra-build-deps.list`). The `backport` part of Mint's repository is now searched (xed, xreader, xviewer, pix, warpinator). `slick-greeter` is not built: Mint's version needs `lightdm-vala`, which Ubuntu 24.04 does not have, so Mint's binary is kept and branded by `lonestar-rebrand`.
 - **Convert an installed Mint system (untested).** `sudo bash lonestar-convert.sh` does the Cubic build's work in place on an installed Linux Mint 22.x Cinnamon system, after a Timeshift snapshot, and `--rollback` undoes it (removes what it added, restores what it changed, leaves your home folder alone). It has only been run against a pretend system in the tests, **never on a real install**: try it in a VM first. See BUILD-GUIDE section 10i.
 - **Fix:** the build-only local repository (`http://127.0.0.1:8080`) is now removed from apt's sources at the end of the build. In 1.6.7 it stayed in the image, so `sudo apt update` on an installed system tried to reach a server that was not there.
