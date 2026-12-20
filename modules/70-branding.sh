@@ -8,6 +8,13 @@ while read -r p; do safe_remove "$p"; done < <(read_list "$KIT_DIR/packages/remo
 # meta-package needs) is diverted to the LoneStar wallpaper.
 find /usr/share/backgrounds -path '*linuxmint*' -type f \( -iname '*.jpg' -o -iname '*.png' -o -iname '*.webp' \) 2>/dev/null |
   while read -r f; do divert_replace "$f" "$B/lonestar-wallpaper.png"; done
+# The "Linux Mint" entries in System Settings -> Backgrounds come from Mint's picture lists
+# (XML files). Move them aside so only LoneStar pictures are listed (dpkg-divert keeps a copy
+# and survives package updates).
+for x in /usr/share/cinnamon-background-properties/*mint*.xml /usr/share/gnome-background-properties/*mint*.xml; do
+  [[ -e "$x" ]] || continue
+  dpkg-divert --quiet --local --rename --add --divert "${x}.mint-orig" "$x" 2>/dev/null || true
+done
 ok "Mint wallpapers replaced"
 
 # 2. Logos in icon themes and pixmaps (menu button, System Info, About, etc.)

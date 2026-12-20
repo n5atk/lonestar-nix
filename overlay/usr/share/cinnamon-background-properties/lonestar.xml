@@ -91,4 +91,9 @@
     <filename>/usr/share/backgrounds/lonestar/lonestar-prairie-night.jpg</filename>
     <options>zoom</options>
   </wallpaper>
+  <wallpaper deleted="false">
+    <name>LoneStar - Eagle, Cross and Flag</name>
+    <filename>/usr/share/backgrounds/lonestar/lonestar-cross-eagle-flag.jpg</filename>
+    <options>zoom</options>
+  </wallpaper>
 </wallpapers>

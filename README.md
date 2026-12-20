@@ -69,6 +69,7 @@ Layout
 ## New in 1.6.8
 
 - Converter fix: the "[y/N]" question was invisible (sent to /dev/null), so the converter looked frozen. It now shows the question.
+- The "Linux Mint" pictures and list entries no longer show in Backgrounds (Mint's picture lists are moved aside); the eagle wallpaper is listed.
 - New desktop background: a bald eagle on a cross at sunrise with the American flag (Background settings → LoneStar).
 
 - VARA + Pat profiles now keep rigctld running so Pat can read the frequency (QSY); VARA still keys the radio itself. Pat gets no rig entry when rigctld is off, which ends the "connection refused" errors.
