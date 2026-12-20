@@ -57,6 +57,13 @@ copy under the author's terms.
 The kit, LoneStar Shack, LoneStar CW, LoneStar Log, lonestar-rebrand, the helper
 tools and the wallpapers are under the MIT license (see LICENSE).
 
+The wallpaper `lonestar-cross-eagle-flag.jpg` (cross, eagle and flag at sunrise) was made by
+the LoneStar *Nix author with an AI image generator (ChatGPT). To the extent anyone holds any rights in
+it, the author offers it under the same MIT license as the other wallpapers (see LICENSE). In
+some countries, including the United States, a picture made entirely by AI may not be
+protected by copyright at all, so no one may be able to license it. The terms of the generator
+that made it also apply. This is a statement of what the author intends, not legal advice.
+
 ## What stays "Linux Mint" on purpose
 
 `ID=linuxmint` in /etc/os-release, the `mint-*` and `linuxmint-*` package names and the

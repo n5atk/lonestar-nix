@@ -56,7 +56,7 @@ say()  { echo "${c_info}[*]${c_off} $*"; }
 good() { echo "${c_ok}[+]${c_off} $*"; }
 warn() { echo "${c_warn}[!]${c_off} $*"; }
 stop() { echo "${c_err}[x]${c_off} $*"; exit 1; }
-ask()  { ((YES)) && return 0; local a; read -r -p "$1 [y/N] " a </dev/tty 2>/dev/null || a=n; [[ "$a" =~ ^[Yy] ]]; }
+ask()  { ((YES)) && return 0; local a; printf '%s [y/N] ' "$1" >&2; read -r a </dev/tty 2>/dev/null || a=n; printf '\n' >&2; [[ "$a" =~ ^[Yy] ]]; }
 
 [[ $EUID -eq 0 || -n "$ROOT" ]] || stop "Run with sudo:  sudo bash $(basename "$0") ${*:-}"
 [[ -f "$PY" ]] || stop "convert_undo.py not found next to this script ($PY)"

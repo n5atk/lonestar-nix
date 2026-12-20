@@ -68,6 +68,9 @@ Layout
 
 ## New in 1.6.8
 
+- Converter fix: the "[y/N]" question was invisible (sent to /dev/null), so the converter looked frozen. It now shows the question.
+- New desktop background: a bald eagle on a cross at sunrise with the American flag (Background settings → LoneStar).
+
 - VARA + Pat profiles now keep rigctld running so Pat can read the frequency (QSY); VARA still keys the radio itself. Pat gets no rig entry when rigctld is off, which ends the "connection refused" errors.
 
 - **Built from source.** `tools/lonestar-source-build.sh` compiles Mint's own packages (Cinnamon, Nemo, the mint tools, themes and apps) from source, signs a local repository, and the ISO build installs them from it, so the system no longer depends on Mint's prebuilt binaries for those parts. First real compile run on a 24.04 base: `cjs` and `mintinstall` needed fixes (package self-tests are skipped by default, `--run-tests` turns them on; an extra build dependency list, `tools/source-build/extra-build-deps.list`). The `backport` part of Mint's repository is now searched (xed, xreader, xviewer, pix, warpinator). `slick-greeter` is not built: Mint's version needs `lightdm-vala`, which Ubuntu 24.04 does not have, so Mint's binary is kept and branded by `lonestar-rebrand`.
