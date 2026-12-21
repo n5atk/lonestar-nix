@@ -14,8 +14,7 @@ NOT AFFILIATED WITH LINUX MINT
 LoneStar *Nix is an independent, unofficial project.  It is built from Linux
 Mint, but its author is not affiliated with, employed by, or endorsed by Linux
 Mint or its team.  "Linux Mint" and the Mint logo are trademarks of their
-owners.  Please do not ask Mint for help with LoneStar *Nix; problems with
-this system are the LoneStar author's to fix.
+owners.  Please do not ask Mint for help with LoneStar *Nix.
 
 
 PART 1.  MADE FROM SCRATCH FOR LONESTAR *NIX

@@ -8,7 +8,7 @@ LoneStar *Nix is a Linux Mint Cinnamon remaster. It's a normal daily-driver desk
 
 This kit turns the official Mint ISO into a LoneStar ISO using **Cubic** (Custom Ubuntu ISO Creator) and one setup script.
 
-> **Not affiliated with Linux Mint.** LoneStar *Nix is an independent, unofficial project. It is built from Linux Mint, but the author is not affiliated with, employed by, or endorsed by Linux Mint or its team. "Linux Mint" and the Mint logo are trademarks of their owners. Do not ask Mint for support with LoneStar *Nix; problems with this kit or ISO are the LoneStar author's to fix.
+> **Not affiliated with Linux Mint.** LoneStar *Nix is an independent, unofficial project. It is built from Linux Mint, but the author is not affiliated with, employed by, or endorsed by Linux Mint or its team. "Linux Mint" and the Mint logo are trademarks of their owners. Do not ask Mint for support with LoneStar *Nix.
 
 ---
 
